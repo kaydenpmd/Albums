@@ -49,7 +49,7 @@ struct AlbumMetadataService: Sendable {
         case .album(let id):
             return try await album(id: id, storefront: link.storefront)
         case .song(let songID):
-            // A song link names the song, not its album: look the song up first,
+            // A song link names the song, not its album, so look the song up first,
             // then the album it belongs to.
             let items = try await lookup(id: songID, storefront: link.storefront) { items in
                 items.contains { $0.wrapperType == "track" && $0.collectionId != nil }
@@ -78,7 +78,7 @@ struct AlbumMetadataService: Sendable {
     ///
     /// The link's own storefront first, since an album in one country's catalog
     /// may not resolve in the lookup's default, the US. Then the device's region,
-    /// then no country at all, the form Issun uses: the API refuses some region
+    /// then no country at all, the form Issun uses. The API refuses some region
     /// codes outright (400 for "zz", checked 24 Sept 2026), so a refusal moves on
     /// to the next country rather than ending the lookup.
     private func lookup(id: String, storefront: String, accept: ([LookupItem]) -> Bool) async throws -> [LookupItem] {
@@ -88,8 +88,8 @@ struct AlbumMetadataService: Sendable {
         }
         countries.append(nil)
 
-        // A failure that might clear up outranks "not here" from the other
-        // countries: the one that failed may be the only one with the album.
+        // A retryable failure outranks "not here" from the other
+        // countries, because the one that failed may be the only one with the album.
         var retryable: LookupError?
         for country in countries {
             do {
@@ -98,7 +98,7 @@ struct AlbumMetadataService: Sendable {
                 Self.log.notice("id \(id, privacy: .public) not in the catalog for country \(country ?? "(none)", privacy: .public)")
             } catch let error as LookupError {
                 Self.log.error("lookup of id \(id, privacy: .public) for country \(country ?? "(none)", privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
-                // Offline is offline in every country; don't spend three timeouts finding that out.
+                // With no connection, the lookup fails in every country; don't spend three timeouts finding that out.
                 if case .offline = error { throw error }
                 if error.isRetryable { retryable = error }
             }
@@ -153,7 +153,7 @@ struct AlbumMetadataService: Sendable {
               let viewURL = collection.collectionViewUrl.flatMap(URL.init(string:))
         else { return nil }
 
-        // Songs only: `entity=song` also returns an album's music videos
+        // Songs only, because `entity=song` also returns an album's music videos
         // (kind "music-video"), which aren't part of its track listing.
         let tracks = items
             .filter { $0.wrapperType == "track" && $0.kind == "song" && $0.collectionId == collectionID }

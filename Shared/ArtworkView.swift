@@ -30,7 +30,7 @@ struct ArtworkView: View {
             }
             .aspectRatio(1, contentMode: .fit)
             .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
-            // A faint edge, so white covers don't melt into a white page.
+            // A faint edge, so white covers stay distinct from a white page.
             .overlay {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)

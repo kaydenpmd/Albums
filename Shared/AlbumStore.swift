@@ -26,7 +26,7 @@ final class AlbumStore {
         AppGroup.containerURL.appending(path: "Library.json")
     }
 
-    /// Picks up changes made by the other process (e.g. albums saved from the share sheet).
+    /// Picks up changes made by the other process (such as albums saved from the share sheet).
     func reload() {
         let loaded = LibraryFile.read(at: fileURL)
         if loaded != albums {
@@ -56,7 +56,7 @@ final class AlbumStore {
                 list.append(album)
             }
             // A song waiting as "song-<id>" whose album this is: the album
-            // stands in for it now.
+            // replaces it now.
             guard !album.isPending else { return }
             let songIDs = Set(album.tracks.map { "song-\($0.id)" })
             list.removeAll { $0.isPending && songIDs.contains($0.id) }
@@ -106,7 +106,7 @@ enum LibraryFile {
         var albums: [Album]
     }
 
-    /// Decodes each album on its own, so one bad entry can't take the whole library with it.
+    /// Decodes each album on its own, so one bad entry can't stop the rest of the library from loading.
     private struct LossyContents: Decodable {
         var albums: [Album]
 
@@ -162,7 +162,7 @@ enum LibraryFile {
         do {
             return try JSONDecoder().decode(LossyContents.self, from: data).albums
         } catch {
-            // Never silently overwrite a library we can't read: set it aside first.
+            // Never silently overwrite a library we can't read. Set it aside first.
             let backup = url.deletingLastPathComponent()
                 .appending(path: "Library-unreadable-\(Int(Date.now.timeIntervalSince1970)).json")
             try? FileManager.default.moveItem(at: url, to: backup)

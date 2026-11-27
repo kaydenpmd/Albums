@@ -102,9 +102,9 @@ final class AlbumGridItemController: UIViewController, UIContextMenuInteractionD
 
     /// A tap on the card opens the album in Apple Music, as Music's own card
     /// opens the album's page. The card zooms toward the screen and Music opens
-    /// with it: the open starts with the animation, not after it, the way
+    /// with it. The open starts with the animation, not after it, the way
     /// WebKit opens a tapped link preview (WKContentViewInteraction.mm).
-    /// Waiting for the card to fly back into the grid first adds a beat that
+    /// Waiting for the card to animate back into the grid first adds a pause that
     /// Music doesn't have.
     func contextMenuInteraction(
         _ interaction: UIContextMenuInteraction,
@@ -127,7 +127,7 @@ final class AlbumGridItemController: UIViewController, UIContextMenuInteractionD
 
     /// Music's layout with Albums' own actions: a row with the icon over the
     /// label, then Delete from Library on its own. Only what manages the
-    /// library (the owner's call, 1 Nov 2026); playing is Music's job. Music's
+    /// library (the owner's decision, 1 Nov 2026); playing is Music's job. Music's
     /// row uses filled symbols where its list rows use outlines.
     private func makeMenu() -> UIMenu {
         let item = item

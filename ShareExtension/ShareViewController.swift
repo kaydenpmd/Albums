@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// The share extension's entry point, named by NSExtensionPrincipalClass in
-/// project.yml. It only hosts the SwiftUI view and hands it what was shared.
+/// project.yml. It only hosts the SwiftUI view and passes it what was shared.
 final class ShareViewController: UIViewController {
     private let model = ShareModel()
 

@@ -2,13 +2,13 @@ import Foundation
 import os
 
 /// The App Group the app and its share extension both open, so an album saved
-/// from the share sheet lands in the same library the app shows.
+/// from the share sheet is in the same library the app shows.
 ///
 /// Its name isn't fixed. The build asks for `group.com.local.albums`, but
 /// SideStore re-signs under the installer's own team and renames it to
 /// `group.com.local.albums.<TEAMID>` (`adjustedGroupIdentifier` in SideStore's
 /// FetchProvisioningProfilesOperation.swift, read 24 Oct 2026). Nothing in
-/// Info.plist is updated to say so: the new name exists only in the code
+/// Info.plist is updated to say so. The new name exists only in the code
 /// signature. So this reads the signature, the way SideStore finds its own
 /// group (`Bundle.appGroups` in its Bundle+AltStore.swift).
 enum AppGroup {
@@ -40,7 +40,7 @@ enum AppGroup {
     }()
 
     /// False when the app and the share extension can't see each other's files.
-    /// Said on screen rather than only logged: the failure otherwise looks like
+    /// Said on screen rather than only logged, because the failure otherwise looks like
     /// the share sheet saving albums into nowhere.
     static var isShared: Bool { identifier != nil }
 
@@ -70,7 +70,7 @@ enum AppGroup {
 
 /// Reads the entitlements embedded in this process's own code signature.
 ///
-/// The executable is a Mach-O file (or a fat file holding several). Its
+/// The executable is a Mach-O file (or a fat file containing several). Its
 /// `LC_CODE_SIGNATURE` load command points at a SuperBlob, whose index lists
 /// the signature's parts; the one with magic 0xFADE7171 is the entitlements as
 /// an XML plist. Multi-byte fields in the Mach-O header are little-endian on

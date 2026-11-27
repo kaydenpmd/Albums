@@ -1,6 +1,6 @@
 name: Publish to Kayden's Source
 
-# Every push to main that can change the app is a release, as in Ammy: this
+# Every push to main that can change the app is a release, as in Ammy. This
 # builds an IPA, publishes it as a GitHub Release here (which is what hosts the
 # file), and adds it to Kayden's Source, the public/source.json in Ammy's repo
 # that Cloudflare Pages serves at apps.kaydenpmd.net.
@@ -22,14 +22,14 @@ on:
       - "**.md"
       - "scripts/**"
       - "source.config.json"
-  # To publish by hand, e.g. after editing source.config.json, which
+  # To publish by hand, for example after editing source.config.json, which
   # paths-ignore keeps from releasing on its own.
   workflow_dispatch:
 
 # One publish at a time, in push order. Builds take different times, and
 # build_source.py replaces a version's entry with whichever build arrives
 # last, so two overlapping runs could put an older build back over a newer
-# one. A run waiting behind another is replaced by a newer one, which is fine:
+# one. A run waiting behind another is replaced by a newer one, which is fine, because
 # the newer run contains its commits.
 concurrency:
   group: publish-source
@@ -61,7 +61,7 @@ jobs:
         run: |
           echo "tag=v${{ needs.build.outputs.marketing }}-b${{ needs.build.outputs.build }}" >> "$GITHUB_OUTPUT"
 
-      # The "-release" artifact, not the plain one: see the comment beside both
+      # The "-release" artifact, not the plain one. See the comment beside both
       # uploads in build-ipa.yml.
       - name: Download the .ipa built above
         uses: actions/download-artifact@v7
@@ -71,7 +71,7 @@ jobs:
 
       # Found by search rather than assumed from the name, so a change to the
       # naming or to download-artifact can't publish a downloadURL that 404s.
-      # No `set -e` and no pipe into head: both made Ammy's version of this
+      # No `set -e` and no pipe into head, because both made Ammy's version of this
       # step fail without saying why (see its publish-source.yml).
       - name: Locate the .ipa
         id: ipa
@@ -101,7 +101,7 @@ jobs:
           cat changelog.txt
 
       # The Release hosts the .ipa, so it has to exist before the source points
-      # at it: an entry whose downloadURL 404s is worse than none.
+      # at it. An entry whose downloadURL 404s is worse than none.
       - name: Create the GitHub Release
         uses: softprops/action-gh-release@v2
         with:

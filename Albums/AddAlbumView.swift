@@ -90,7 +90,7 @@ struct AddAlbumView: View {
         lookupTask = Task {
             defer { isLooking = false }
             // Cancelling makes the request fail as if offline, so every path
-            // checks first: a cancelled add saves nothing, not even a pending one.
+            // checks first. A cancelled add saves nothing, not even a pending one.
             do {
                 let album = try await AlbumMetadataService().fetchAlbum(for: link)
                 guard !Task.isCancelled else { return }

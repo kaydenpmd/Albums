@@ -1,7 +1,7 @@
 name: Build IPA and simulator app
 
 on:
-  # No push trigger: publish-source.yml calls this on every push that can
+  # No push trigger, because publish-source.yml calls this on every push that can
   # change the app, so there's one build per push, as in Ammy.
   #
   # Kept so a build can be forced by hand without releasing it.
@@ -28,16 +28,16 @@ jobs:
       build: ${{ steps.ver.outputs.build }}
 
     steps:
-      # fetch-depth: 0 is load-bearing. The default checkout is shallow, and the
-      # build number below is a commit count: against a shallow clone that
-      # counts 1, and every build would claim to be build 1.
+      # fetch-depth: 0 is required. The default checkout is shallow, and the
+      # build number below is a commit count. Against a shallow clone that
+      # counts 1, and every build would be build 1.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
       # Build identity comes from CI, not from anyone remembering to bump a
       # number. MARKETING_VERSION stays the single human-set value in
-      # project.yml and is read back out here so the two can't drift.
+      # project.yml and is read back out here so the two can't differ.
       - name: Work out the version
         id: ver
         run: |
@@ -76,11 +76,11 @@ jobs:
 
       # Unlike Ammy, Albums needs its entitlements in the binary. SideStore
       # decides what to grant from the entitlements it finds in the app's code
-      # signature, and an unsigned build has none — so the App Group the share
+      # signature, and an unsigned build has none, so the App Group the share
       # extension and the app share would never be created, and albums shared
       # from Apple Music would save into a library the app can't see.
       #
-      # An ad-hoc signature ("-") carries the entitlements without needing a
+      # An ad-hoc signature ("-") includes the entitlements without needing a
       # certificate; SideStore replaces it with a real one at install. Inside
       # out: the extension first, then the app that contains it.
       - name: Sign entitlements into the binaries
@@ -118,8 +118,8 @@ jobs:
           if-no-files-found: error
 
       # The same file again, with GitHub's normal archiving, for
-      # publish-source.yml to download. Ammy learned this on 18 Sept 2026, two
-      # failed releases deep: download-artifact unpacks an archive: false
+      # publish-source.yml to download. Ammy learned this on 18 Sept 2026, after two
+      # failed releases. download-artifact unpacks an archive: false
       # upload, and an .ipa is a zip, so the job would get Payload/ and no .ipa.
       # Upload wraps and download unwraps only when both use default archiving.
       - uses: actions/upload-artifact@v7
@@ -146,7 +146,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             ONLY_ACTIVE_ARCH=NO
 
-      # The .app sits at the root of the archive, with no Payload/ wrapper.
+      # The .app is at the root of the archive, with no Payload/ wrapper.
       # -y keeps symlinks as symlinks.
       - name: Package for Appetize
         run: |

@@ -12,7 +12,7 @@ struct AlbumsApp: App {
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
-            // Albums saved from the share sheet were written by the extension while we were away.
+            // Albums saved from the share sheet were written by the extension while the app wasn't active.
             store.reload()
             Task { await store.resolvePendingAlbums() }
         }

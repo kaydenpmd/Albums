@@ -2,7 +2,7 @@ name: Albums
 
 options:
   bundleIdPrefix: com.local
-  # iOS 26, the same floor as Ammy: the Liquid Glass controls and toolbar
+  # iOS 26, the same minimum as Ammy, because the Liquid Glass controls and toolbar
   # behaviour the layout is built around have no earlier equivalent.
   deploymentTarget:
     iOS: "26.0"
@@ -15,7 +15,7 @@ settings:
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
     # This is the Swift *language mode*, not a compiler version.
-    # Valid values are 4.0 / 4.2 / 5.0 / 6.0 — "5.9" is rejected.
+    # Valid values are 4.0 / 4.2 / 5.0 / 6.0, so "5.9" is rejected.
     SWIFT_VERSION: "5.0"
     # 1 is iPhone, 2 is iPad. The grid's columns adapt to the width.
     TARGETED_DEVICE_FAMILY: "1,2"
@@ -36,7 +36,7 @@ targets:
     # Both targets ask for the same group, which is how the share sheet and the
     # app see one library. SideStore renames it per installer when it re-signs;
     # Shared/AppGroup.swift finds the new name. CI signs these entitlements into
-    # the binaries (build-ipa.yml): an unsigned binary carries none, and
+    # the binaries (build-ipa.yml), because an unsigned binary has none, and
     # SideStore only grants what it finds there.
     entitlements:
       path: Albums/Albums.entitlements
@@ -92,7 +92,7 @@ targets:
         AppGroupIdentifier: group.com.local.albums
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
-          # No storyboard: ShareViewController hosts the SwiftUI view itself.
+          # No storyboard, because ShareViewController hosts the SwiftUI view itself.
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
           NSExtensionAttributes:
             # Offered for a single web link, or for text that may contain one.

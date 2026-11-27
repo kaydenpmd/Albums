@@ -1,6 +1,6 @@
 import Foundation
 
-/// A parsed Apple Music link, e.g.
+/// A parsed Apple Music link, such as
 /// - `https://music.apple.com/us/album/in-between-dreams/1440857781`
 /// - `https://music.apple.com/us/album/better-together/1440857781?i=1440857786` (a song on an album)
 /// - `https://music.apple.com/gb/song/better-together/1440857786`
@@ -9,7 +9,7 @@ struct AppleMusicLink: Hashable, Sendable {
     enum Target: Hashable, Sendable {
         case album(id: String)
         case song(id: String)
-        /// An Apple Music link to something other than an album or song (playlist, artist, station…).
+        /// An Apple Music link to something other than an album or song (such as a playlist, artist or station).
         case unsupported(kind: String)
     }
 
@@ -61,7 +61,7 @@ struct AppleMusicLink: Hashable, Sendable {
         ["music.apple.com", "itunes.apple.com"].contains { host == $0 || host.hasSuffix("." + $0) }
     }
 
-    /// "1440857781" or legacy "id1440857781" → "1440857781".
+    /// "1440857781" or legacy "id1440857781" becomes "1440857781".
     private static func catalogID(from component: String) -> String? {
         let digits = component.hasPrefix("id") ? String(component.dropFirst(2)) : component
         guard !digits.isEmpty, digits.allSatisfy(\.isASCIIDigit) else { return nil }

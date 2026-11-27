@@ -5,7 +5,7 @@ import Foundation
 /// Albums are identified by their Apple Music catalog ID, so saving the same album twice
 /// (even from a song link) is detected as a duplicate.
 struct Album: Identifiable, Codable, Hashable, Sendable {
-    /// Apple Music catalog ID (e.g. "1440857781"). Pending albums saved from a song link
+    /// Apple Music catalog ID (for example "1440857781"). Pending albums saved from a song link
     /// while offline use "song-<songID>" until their details are fetched.
     var id: String
     var title: String
@@ -106,7 +106,7 @@ extension Album {
     var displayArtist: String { isPending ? "Apple Music" : artist }
 
     /// Artwork URL at a given square pixel size. Apple's image CDN renders any size on request
-    /// when the last path component is rewritten, e.g. `…/100x100bb.jpg` → `…/600x600bb.jpg`.
+    /// when the last path component is rewritten, for example `…/100x100bb.jpg` becomes `…/600x600bb.jpg`.
     func artworkURL(pixelSize: Int) -> URL? {
         guard let artworkURL else { return nil }
         guard artworkURL.host()?.hasSuffix("mzstatic.com") == true,

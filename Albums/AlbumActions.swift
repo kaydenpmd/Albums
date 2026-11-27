@@ -13,7 +13,7 @@ struct AlbumMenuPreview: View {
     let album: Album
 
     var body: some View {
-        // No stack spacing: it would also go either side of the Spacer and
+        // No stack spacing, because it would also go either side of the Spacer and
         // squeeze the title onto two lines. The gaps are padding instead.
         HStack(spacing: 0) {
             // 600 px is the grid's size, already in memory, so the card

@@ -3,7 +3,7 @@ import Observation
 import os
 import UIKit
 
-/// Saves whatever was shared, as quickly as it can, then gets out of the way.
+/// Saves whatever was shared, as quickly as it can, then closes the extension.
 @MainActor
 @Observable
 final class ShareModel {
@@ -36,7 +36,7 @@ final class ShareModel {
             return
         }
 
-        // Logged because what each app hands a share extension isn't documented
+        // Logged because what each app passes to a share extension isn't documented
         // anywhere; this line is the record of what actually arrived.
         let types = providers.flatMap(\.registeredTypeIdentifiers)
         Self.log.notice("shared \(providers.count) item(s) of type \(types.joined(separator: ", "), privacy: .public)")
@@ -65,7 +65,7 @@ final class ShareModel {
             switch store.add(album) {
             case .added(let added):
                 phase = .saved(added)
-                // On disk before the extension goes away, so the app shows it
+                // On disk before the extension closes, so the app shows it
                 // at once. Joins the card's own load rather than fetching twice.
                 _ = await ArtworkLoader.shared.image(for: added, pixelSize: ArtworkLoader.storedPixelSize)
             case .alreadySaved(let existing):

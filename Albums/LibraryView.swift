@@ -75,7 +75,7 @@ struct LibraryView: View {
     }
 
     // "…" for sorting, as Music has it, then Add, which Music doesn't need.
-    // Music's filter button is left out: Albums is just the one list. On
+    // Music's filter button is left out, because Albums is just the one list. On
     // iOS 26 the two share one glass capsule.
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {

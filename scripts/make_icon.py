@@ -82,7 +82,7 @@ def icon(top, bottom, tiles, bookmark, shadow_rgba, out, grayscale=False):
     img = Image.alpha_composite(img, shadow.filter(ImageFilter.GaussianBlur(18 * SS)))
     img = Image.alpha_composite(img, layer)
 
-    # Drawn through the first tile's own shape, so it can't poke past the curve.
+    # Drawn through the first tile's own shape, so it can't extend past the curve.
     bw, bh = tile * 0.26, tile * 0.40
     bx, by = margin + tile - radius * 0.6 - bw, margin
     notch = bw * 0.42

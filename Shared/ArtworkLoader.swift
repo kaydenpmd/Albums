@@ -1,7 +1,7 @@
 import ImageIO
 import UIKit
 
-/// Loads album artwork: memory cache → file in the shared container → Apple's image CDN.
+/// Loads album artwork: memory cache, then file in the shared container, then Apple's image CDN.
 ///
 /// Artwork fetched by the share extension is written to the shared container, so the app can
 /// show it right away (and offline).
