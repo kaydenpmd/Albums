@@ -60,5 +60,4 @@ This is the part that is easy to break without noticing.
   - The row of two (Copy Link, Share) should look right.
 
 **Open:**
-- `AlbumActions.swift`'s doc comment calls the owner's screenshot iOS 26. It was iOS 27.2, the owner's phone that week. Fix it with the next code change, because a push that changes only a comment would still release a build.
 - Logging doesn't meet the rule for every project (log everything, to a file that survives a crash, in every build). Albums only logs lookups, the share extension and the App Group check, through `os.Logger`, with no file.

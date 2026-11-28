@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The card above the long-press menu, like Music's: the cover, then the title
 /// over the artist, and a ">" because tapping the card opens the album (see
-/// `AlbumGridItem`). Measured from the owner's iOS 26 screenshot on a 375 pt
+/// `AlbumGridItem`). Measured from the owner's iOS 27.2 screenshot on a 375 pt
 /// iPhone: a 300 pt card; a 92 pt cover inset 16 pt, its 16 pt corners
 /// concentric with the card's 32 pt ones; a 16 pt gap to the text; a 17 pt
 /// semibold title over a 15 pt artist; a regular-weight chevron 12 pt from the
