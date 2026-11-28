@@ -8,7 +8,7 @@ struct AddAlbumView: View {
     @State private var text = ""
     @State private var isLooking = false
     @State private var problem: String?
-    /// The lookup in progress, cancelled with the sheet so a closed sheet can't still save.
+    /// The paste or lookup in progress, cancelled with the sheet so a closed sheet can't still save.
     @State private var lookupTask: Task<Void, Never>?
     @FocusState private var isFieldFocused: Bool
 
@@ -28,7 +28,8 @@ struct AddAlbumView: View {
 
                     // PasteButton reads the clipboard without iOS asking for permission first.
                     PasteButton(supportedContentTypes: [.url, .plainText]) { providers in
-                        Task { await paste(providers) }
+                        lookupTask?.cancel()
+                        lookupTask = Task { await paste(providers) }
                     }
                     .labelStyle(.titleAndIcon)
                     .buttonBorderShape(.capsule)
@@ -71,6 +72,9 @@ struct AddAlbumView: View {
 
     private func paste(_ providers: [NSItemProvider]) async {
         let urls = await SharedItemReader.urls(from: providers)
+        // Cancelling doesn't interrupt the clipboard read, so check afterwards
+        // whether the sheet was closed during it.
+        guard !Task.isCancelled else { return }
         guard let link = SharedItemReader.bestLink(in: urls) else {
             problem = "There's no Apple Music link on the clipboard."
             return
@@ -87,6 +91,9 @@ struct AddAlbumView: View {
         }
         problem = nil
         isLooking = true
+        // Any paste still reading the clipboard is cancelled first, so the
+        // lookup below is the only task that can save.
+        lookupTask?.cancel()
         lookupTask = Task {
             defer { isLooking = false }
             // Cancelling makes the request fail as if offline, so every path
