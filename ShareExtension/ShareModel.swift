@@ -63,7 +63,7 @@ final class ShareModel {
         do {
             let album = try await AlbumMetadataService().fetchAlbum(for: link)
             guard !isFinished else { return }
-            switch store.add(album) {
+            switch try store.add(album) {
             case .added(let added):
                 phase = .saved(added)
                 // On disk before the extension closes, so the app shows it
@@ -76,10 +76,15 @@ final class ShareModel {
         } catch let error as AlbumMetadataService.LookupError where error.isRetryable {
             guard !isFinished else { return }
             Self.log.notice("saving \(link.url.absoluteString, privacy: .public) without details: \(error.localizedDescription, privacy: .public)")
-            store.add(.pending(for: link))
-            phase = .savedForLater
-            finish(after: .seconds(2.5))
+            do {
+                try store.add(.pending(for: link))
+                phase = .savedForLater
+                finish(after: .seconds(2.5))
+            } catch {
+                phase = .failed(error.localizedDescription)
+            }
         } catch {
+            // Also where a library that couldn't be written ends up.
             guard !isFinished else { return }
             phase = .failed(error.localizedDescription)
         }

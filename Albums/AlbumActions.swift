@@ -75,7 +75,9 @@ private struct ConfirmDeletion: ViewModifier {
             presenting: album
         ) { album in
             Button("Delete Album", role: .destructive) {
-                withAnimation { store.delete(album) }
+                // A delete that can't be written leaves the album in the grid.
+                // LibraryFile logs why.
+                try? withAnimation { try store.delete(album) }
             }
         } message: { album in
             Text("\u{201C}\(album.displayTitle)\u{201D} will be removed from Albums. It stays in Apple Music.")

@@ -102,7 +102,7 @@ struct AddAlbumView: View {
             do {
                 let album = try await AlbumMetadataService().fetchAlbum(for: link)
                 guard !Task.isCancelled else { return }
-                switch store.add(album) {
+                switch try store.add(album) {
                 case .added:
                     dismiss()
                 case .alreadySaved(let existing):
@@ -111,12 +111,17 @@ struct AddAlbumView: View {
             } catch let error as AlbumMetadataService.LookupError where error.isRetryable {
                 guard !Task.isCancelled else { return }
                 // The link is good; keep it and fill in the details once Apple Music answers.
-                if case .alreadySaved = store.add(.pending(for: link)) {
-                    report("That album is already in your library.")
-                } else {
-                    dismiss()
+                do {
+                    if case .alreadySaved = try store.add(.pending(for: link)) {
+                        report("That album is already in your library.")
+                    } else {
+                        dismiss()
+                    }
+                } catch {
+                    report(error.localizedDescription)
                 }
             } catch {
+                // Also where a library that couldn't be written ends up.
                 guard !Task.isCancelled else { return }
                 report(error.localizedDescription)
             }

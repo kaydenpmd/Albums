@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 
 /// The saved library. Backed by a JSON file in the App Group container that the app and the
 /// share extension both write to, so every change is a coordinated read-modify-write of the
@@ -41,10 +42,11 @@ final class AlbumStore {
     /// Saves `album`, unless it's already saved. Saving the details of an album
     /// that is still waiting for them (see `Album.pending(for:)`) fills them in,
     /// and so does saving the album of a song that is waiting as "song-<id>".
+    /// Throws when the library can't be written, and then `albums` doesn't change.
     @discardableResult
-    func add(_ album: Album) -> AddOutcome {
+    func add(_ album: Album) throws -> AddOutcome {
         var outcome = AddOutcome.added(album)
-        mutate { list in
+        try mutate { list in
             if let index = list.firstIndex(where: { $0.id == album.id }) {
                 if list[index].isPending, !album.isPending {
                     list[index] = list[index].updatingDetails(from: album)
@@ -64,8 +66,9 @@ final class AlbumStore {
         return outcome
     }
 
-    func delete(_ album: Album) {
-        mutate { list in list.removeAll { $0.id == album.id } }
+    /// Throws when the library can't be written, and then `albums` doesn't change.
+    func delete(_ album: Album) throws {
+        try mutate { list in list.removeAll { $0.id == album.id } }
         ArtworkLoader.removeArtwork(for: album.id)
     }
 
@@ -79,7 +82,9 @@ final class AlbumStore {
             guard let link = AppleMusicLink(url: pending.url),
                   let fetched = try? await service.fetchAlbum(for: link)
             else { continue }
-            mutate { list in
+            // A failed write leaves the album waiting for the next try.
+            // LibraryFile logs why.
+            try? mutate { list in
                 guard let index = list.firstIndex(where: { $0.id == pending.id }) else { return }
                 if fetched.id != pending.id, list.contains(where: { $0.id == fetched.id }) {
                     // A song link that turned out to be an album that's already saved.
@@ -91,8 +96,8 @@ final class AlbumStore {
         }
     }
 
-    private func mutate(_ change: @escaping (inout [Album]) -> Void) {
-        albums = LibraryFile.update(at: fileURL, change)
+    private func mutate(_ change: @escaping (inout [Album]) -> Void) throws {
+        albums = try LibraryFile.update(at: fileURL, change)
     }
 }
 
@@ -101,6 +106,8 @@ final class AlbumStore {
 /// Reads and writes `Library.json` under `NSFileCoordinator`, which serializes access between
 /// the app and the share extension.
 enum LibraryFile {
+    private static let log = Logger(subsystem: "com.local.albums", category: "storage")
+
     private struct Contents: Codable {
         var version = 1
         var albums: [Album]
@@ -137,24 +144,27 @@ enum LibraryFile {
         return result
     }
 
-    static func update(at url: URL, _ change: @escaping (inout [Album]) -> Void) -> [Album] {
-        var result: [Album] = []
-        var didRun = false
+    /// Applies `change` to the library on disk and returns the result. Throws
+    /// when the changed library can't be written.
+    static func update(at url: URL, _ change: @escaping (inout [Album]) -> Void) throws -> [Album] {
+        var result: Result<[Album], Error>?
         var coordinationError: NSError?
         NSFileCoordinator().coordinate(writingItemAt: url, options: .forMerging, error: &coordinationError) { writeURL in
-            var albums = decode(at: writeURL)
-            change(&albums)
-            write(albums, to: writeURL)
-            result = albums
-            didRun = true
+            result = Result { try apply(change, at: writeURL) }
         }
-        if !didRun {
-            var albums = decode(at: url)
-            change(&albums)
-            write(albums, to: url)
-            result = albums
+        if let result {
+            return try result.get()
         }
-        return result
+        // Coordination failed, so the accessor never ran. Change the file without it.
+        log.error("couldn't coordinate writing the library, so writing it without coordination: \(coordinationError?.description ?? "no error given", privacy: .public)")
+        return try apply(change, at: url)
+    }
+
+    private static func apply(_ change: (inout [Album]) -> Void, at url: URL) throws -> [Album] {
+        var albums = decode(at: url)
+        change(&albums)
+        try write(albums, to: url)
+        return albums
     }
 
     private static func decode(at url: URL) -> [Album] {
@@ -170,13 +180,14 @@ enum LibraryFile {
         }
     }
 
-    private static func write(_ albums: [Album], to url: URL) {
+    private static func write(_ albums: [Album], to url: URL) throws {
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             let data = try JSONEncoder().encode(Contents(albums: albums))
             try data.write(to: url, options: .atomic)
         } catch {
-            assertionFailure("Couldn't save library: \(error)")
+            log.error("couldn't save the library to \(url.path(percentEncoded: false), privacy: .public): \(String(describing: error), privacy: .public)")
+            throw error
         }
     }
 }

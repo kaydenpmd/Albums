@@ -44,7 +44,7 @@ This is the part that is easy to break without noticing.
 
 ## Storage
 
-`Library.json` in the App Group container, written by both processes. Every change is a coordinated read-modify-write (`NSFileCoordinator`) of the file, not a write of what's in memory, so neither process overwrites the other's albums. The app reloads when it becomes active. An unreadable file is moved aside (`Library-unreadable-<time>.json`), not overwritten. Artwork is cached as `Artwork/<id>-<pixels>.jpg` in the same container (700 px, for the share sheet's 220 pt card on a 3× screen), so covers the extension fetched show in the app at once.
+`Library.json` in the App Group container, written by both processes. Every change is a coordinated read-modify-write (`NSFileCoordinator`) of the file, not a write of what's in memory, so neither process overwrites the other's albums. The app reloads when it becomes active. An unreadable file is moved aside (`Library-unreadable-<time>.json`), not overwritten. A change that can't be written leaves the library in memory as it was, and `LibraryFile` logs the error. Add Album and the share sheet then show the system's description of the error, and a failed delete leaves the album in the grid. Artwork is cached as `Artwork/<id>-<pixels>.jpg` in the same container (700 px, for the share sheet's 220 pt card on a 3× screen), so covers the extension fetched show in the app at once.
 
 ## Status (11 Nov 2026)
 
@@ -60,4 +60,5 @@ This is the part that is easy to break without noticing.
   - The row of two (Copy Link, Share) should look right.
 
 **Open:**
-- Logging doesn't meet the rule for every project (log everything, to a file that survives a crash, in every build). Albums only logs lookups, the share extension and the App Group check, through `os.Logger`, with no file.
+- Logging doesn't meet the rule for every project (log everything, to a file that survives a crash, in every build). Albums only logs lookups, the share extension, the App Group check and failed library writes, through `os.Logger`, with no file.
+- A failed delete only logs. Saying so on screen would take new wording, which is the owner's to approve.
