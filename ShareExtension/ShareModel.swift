@@ -86,31 +86,35 @@ final class ShareModel {
     }
 
     func done() {
-        finish(after: .zero)
+        close(with: onFinish)
     }
 
     func cancel() {
-        guard !isFinished else { return }
-        isFinished = true
-        finishTask?.cancel()
-        onCancel()
+        close(with: onCancel)
     }
 
+    /// Closes the extension `delay` after a result.
     private func finish(after delay: Duration) {
         // Closing on a timer would cut off VoiceOver's announcement of the
         // result, so with VoiceOver on, only Done closes the sheet.
-        if delay > .zero, UIAccessibility.isVoiceOverRunning {
+        if UIAccessibility.isVoiceOverRunning {
             Self.log.notice("VoiceOver is on, so only Done closes the sheet")
             return
         }
         finishTask?.cancel()
         finishTask = Task {
-            if delay > .zero {
-                try? await Task.sleep(for: delay)
-            }
-            guard !Task.isCancelled, !isFinished else { return }
-            isFinished = true
-            onFinish()
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            close(with: onFinish)
         }
+    }
+
+    /// Closes the extension once, by Cancel, Done or the timer, whichever
+    /// comes first.
+    private func close(with handler: () -> Void) {
+        guard !isFinished else { return }
+        isFinished = true
+        finishTask?.cancel()
+        handler()
     }
 }

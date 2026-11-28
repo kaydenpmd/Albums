@@ -67,13 +67,6 @@ struct AddAlbumView: View {
             .onAppear { isFieldFocused = true }
             // Swiping the sheet away doesn't go through Cancel.
             .onDisappear { lookupTask?.cancel() }
-            // VoiceOver doesn't read the problem's section as it appears, so
-            // the problem is announced.
-            .onChange(of: problem) { _, problem in
-                if let problem {
-                    AccessibilityNotification.Announcement(problem).post()
-                }
-            }
         }
         .presentationDetents([.medium, .large])
     }
@@ -81,10 +74,10 @@ struct AddAlbumView: View {
     private func paste(_ providers: [NSItemProvider]) async {
         let urls = await SharedItemReader.urls(from: providers)
         // Cancelling doesn't interrupt the clipboard read, so check afterwards
-        // whether the sheet was closed during it.
+        // whether this paste was cancelled during it.
         guard !Task.isCancelled else { return }
         guard let link = SharedItemReader.bestLink(in: urls) else {
-            problem = "There's no Apple Music link on the clipboard."
+            report("There's no Apple Music link on the clipboard.")
             return
         }
         text = link.url.absoluteString
@@ -94,7 +87,7 @@ struct AddAlbumView: View {
     private func add() {
         guard !isLooking else { return }
         guard let link = SharedItemReader.bestLink(in: AppleMusicLink.urls(in: text)) else {
-            problem = "That isn't an Apple Music link."
+            report("That isn't an Apple Music link.")
             return
         }
         problem = nil
@@ -113,20 +106,28 @@ struct AddAlbumView: View {
                 case .added:
                     dismiss()
                 case .alreadySaved(let existing):
-                    problem = "\u{201C}\(existing.displayTitle)\u{201D} is already in your library."
+                    report("\u{201C}\(existing.displayTitle)\u{201D} is already in your library.")
                 }
             } catch let error as AlbumMetadataService.LookupError where error.isRetryable {
                 guard !Task.isCancelled else { return }
                 // The link is good; keep it and fill in the details once Apple Music answers.
                 if case .alreadySaved = store.add(.pending(for: link)) {
-                    problem = "That album is already in your library."
+                    report("That album is already in your library.")
                 } else {
                     dismiss()
                 }
             } catch {
                 guard !Task.isCancelled else { return }
-                problem = error.localizedDescription
+                report(error.localizedDescription)
             }
         }
+    }
+
+    /// Shows `message` under the field and announces it. VoiceOver doesn't
+    /// read the section as it appears, and a message that repeats changes
+    /// nothing on screen.
+    private func report(_ message: String) {
+        problem = message
+        AccessibilityNotification.Announcement(message).post()
     }
 }

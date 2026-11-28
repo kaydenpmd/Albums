@@ -47,8 +47,9 @@ struct ShareView: View {
 
     @ViewBuilder
     private var content: some View {
-        let status = Self.status(of: model.phase)
-        switch model.phase {
+        let phase = model.phase
+        let status = Self.status(of: phase)
+        switch phase {
         case .looking:
             ProgressView(status)
                 .controlSize(.large)
