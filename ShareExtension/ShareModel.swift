@@ -4,6 +4,7 @@ import os
 import UIKit
 
 /// Saves whatever was shared, as quickly as it can, then closes the extension.
+/// With VoiceOver on, Done closes it instead.
 @MainActor
 @Observable
 final class ShareModel {
@@ -96,6 +97,12 @@ final class ShareModel {
     }
 
     private func finish(after delay: Duration) {
+        // Closing on a timer would cut off VoiceOver's announcement of the
+        // result, so with VoiceOver on, only Done closes the sheet.
+        if delay > .zero, UIAccessibility.isVoiceOverRunning {
+            Self.log.notice("VoiceOver is on, so only Done closes the sheet")
+            return
+        }
         finishTask?.cancel()
         finishTask = Task {
             if delay > .zero {

@@ -1,7 +1,9 @@
+import Accessibility
 import SwiftUI
 
 /// What the share sheet shows: a spinner while the album is looked up, then the
-/// album itself with a check, then it closes on its own.
+/// album itself with a check, then it closes on its own. With VoiceOver on,
+/// Done closes it instead (see `ShareModel`).
 struct ShareView: View {
     let model: ShareModel
 
@@ -11,6 +13,11 @@ struct ShareView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(24)
                 .animation(.snappy, value: model.phase)
+                // VoiceOver doesn't read a result as it appears, so its status
+                // is announced.
+                .onChange(of: model.phase) { _, phase in
+                    AccessibilityNotification.Announcement(Self.status(of: phase)).post()
+                }
                 .navigationTitle("Albums")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -27,25 +34,37 @@ struct ShareView: View {
         }
     }
 
+    /// The status line for each phase, shown on the sheet and announced.
+    private static func status(of phase: ShareModel.Phase) -> String {
+        switch phase {
+        case .looking: "Finding Album…"
+        case .saved: "Added to Albums"
+        case .alreadySaved: "Already in Albums"
+        case .savedForLater: "Saved for Later"
+        case .failed: "Couldn't Save"
+        }
+    }
+
     @ViewBuilder
     private var content: some View {
+        let status = Self.status(of: model.phase)
         switch model.phase {
         case .looking:
-            ProgressView("Finding Album…")
+            ProgressView(status)
                 .controlSize(.large)
         case .saved(let album):
-            SavedAlbumCard(album: album, status: "Added to Albums", symbol: "checkmark.circle.fill")
+            SavedAlbumCard(album: album, status: status, symbol: "checkmark.circle.fill")
         case .alreadySaved(let album):
-            SavedAlbumCard(album: album, status: "Already in Albums", symbol: "checkmark.circle")
+            SavedAlbumCard(album: album, status: status, symbol: "checkmark.circle")
         case .savedForLater:
             ContentUnavailableView {
-                Label("Saved for Later", systemImage: "clock.arrow.circlepath")
+                Label(status, systemImage: "clock.arrow.circlepath")
             } description: {
                 Text("Apple Music couldn't be reached, so the album's details will fill in the next time you open Albums.")
             }
         case .failed(let message):
             ContentUnavailableView {
-                Label("Couldn't Save", systemImage: "exclamationmark.triangle")
+                Label(status, systemImage: "exclamationmark.triangle")
             } description: {
                 Text(message)
             }

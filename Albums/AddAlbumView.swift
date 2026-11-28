@@ -1,3 +1,4 @@
+import Accessibility
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -66,6 +67,13 @@ struct AddAlbumView: View {
             .onAppear { isFieldFocused = true }
             // Swiping the sheet away doesn't go through Cancel.
             .onDisappear { lookupTask?.cancel() }
+            // VoiceOver doesn't read the problem's section as it appears, so
+            // the problem is announced.
+            .onChange(of: problem) { _, problem in
+                if let problem {
+                    AccessibilityNotification.Announcement(problem).post()
+                }
+            }
         }
         .presentationDetents([.medium, .large])
     }
