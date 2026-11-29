@@ -44,11 +44,11 @@ This is the part that is easy to break without noticing.
 
 ## Storage
 
-`Library.json` in the App Group container, written by both processes. Every change is a coordinated read-modify-write (`NSFileCoordinator`) of the file, not a write of what's in memory, so neither process overwrites the other's albums. The app reloads when it becomes active. An unreadable file is moved aside (`Library-unreadable-<time>.json`), not overwritten. A change that can't be written leaves the library in memory as it was, and `LibraryFile` logs the error. Add Album and the share sheet then show the system's description of the error, and a failed delete leaves the album in the grid. Artwork is cached as `Artwork/<id>-<pixels>.jpg` in the same container (700 px, for the share sheet's 220 pt card on a 3× screen), so covers the extension fetched show in the app at once.
+`Library.json` in the App Group container, written by both processes. Every change is a coordinated read-modify-write (`NSFileCoordinator`) of the file, not a write of what's in memory, so neither process overwrites the other's albums. The app reloads when it becomes active. An unreadable file is moved aside (`Library-unreadable-<time>.json`), not overwritten. A change that can't be written leaves the library in memory as it was, and `LibraryFile` logs the error. Add Album and the share sheet then show the system's description of the error, and a failed delete leaves the album in the grid with no message, as the owner chose on 28 Nov 2026. Artwork is cached as `Artwork/<id>-<pixels>.jpg` in the same container (700 px, for the share sheet's 220 pt card on a 3× screen), so covers the extension fetched show in the app at once.
 
-## Status (11 Nov 2026)
+## Status (28 Nov 2026)
 
-**Released:** build 6 (1.0), 2 Nov 2026, "Remove marking albums as listened". It compiled in CI with no Swift errors or warnings, and Kayden's Source offers it. The live listing has no subtitle or description (checked 11 Nov 2026).
+**Released:** build 19 (1.0), 28 Nov 2026, "Albums now says when it can't save an album". It compiled in CI with no Swift errors or warnings, and Kayden's Source offers it. The live listing has no subtitle or description (checked 28 Nov 2026).
 
 **On the owner's phone:** build 6 is installed, and on 11 Nov 2026 the owner said "it's working as intended so far". Saving from Music's share sheet works too, so the share extension and the App Group do, installed with "Keep App Extensions (Use Main Profile)" (see Publishing). The first install, on 25 Oct 2026, had stopped at the free account's three active apps: SideStore, Ammy, Tails. They didn't report on these one by one, so they're still unconfirmed:
 - The long-press menu (build 5 onward):
@@ -58,7 +58,12 @@ This is the part that is easy to break without noticing.
   - Delete should still ask first.
   - The card's dark colour should match Music's: #1C1C1D was sampled from Music, and the system colour is #1C1C1E, or #2C2C2E if the menu draws it elevated.
   - The row of two (Copy Link, Share) should look right.
+- Build 19's fixes, once it's installed:
+  - A save that fails should say why.
+  - VoiceOver should announce a failed add and the result of a share.
+  - With VoiceOver on, the share sheet should wait for Done.
+  - Cancel during a paste shouldn't add the album.
 
 **Open:**
 - Logging doesn't meet the rule for every project (log everything, to a file that survives a crash, in every build). Albums only logs lookups, the share extension, the App Group check and failed library writes, through `os.Logger`, with no file.
-- A failed delete only logs. Saying so on screen would take new wording, which is the owner's to approve.
+- Whether the share sheet's Couldn't Save announcement should also read the reason under it is the owner's to decide. It would take wording the owner approves.
