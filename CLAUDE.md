@@ -67,3 +67,4 @@ This is the part that is easy to break without noticing.
 **Open:**
 - Logging doesn't meet the rule for every project (log everything, to a file that survives a crash, in every build). Albums only logs lookups, the share extension, the App Group check and failed library writes, through `os.Logger`, with no file.
 - Whether the share sheet's Couldn't Save announcement should also read the reason under it is the owner's to decide. It would take wording the owner approves.
+- A look audit of the app's own screens is chosen and not started. On 28 Nov 2026 the owner chose a CI simulator run to capture Albums' and Ammy's screens, which are then measured against Apple's apps. The plan is in `C:\Users\links\Repos\Kayden's PC\HISTORY.md`, 2 Dec 2026.
