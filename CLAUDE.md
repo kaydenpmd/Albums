@@ -71,3 +71,21 @@ On 11 Nov 2026 the owner had build 6 installed and said "it's working as intende
 - Logging doesn't meet the global rule "Log everything during development". Albums logs only lookups, the share extension, the App Group check and failed library writes, through `os.Logger`, and doesn't write a log file.
 - The owner hasn't decided whether the share sheet's Couldn't Save announcement should also read the reason shown under it.
 - A look audit of the app's own screens is chosen and not started. On 28 Nov 2026 the owner chose a CI simulator run that captures the screens of Albums and Ammy, to measure them against Apple's apps. The plan is in `C:\Users\links\Repos\Kayden's PC\HISTORY.md`, 2 Dec 2026.
+
+## Checked against
+
+The global CLAUDE.md's "Rechecks against new rules" lists the rules. Each line gives the rule's version, the date Albums was checked against it, and what was left, with the reason. HISTORY.md, "6 Dec 2026: the recheck against the current rules", says what each check found. The code changes from the recheck are on branch `recheck-2026-12-06`, which CI built, and go out with the next release.
+
+- Writing rules for everything Claude writes, 26 Nov 2026: checked 6 Dec 2026, in the notes, the listing, the three latest release notes, and the code comments and log lines written since the sweep of 27 Nov 2026. Left: HISTORY.md's entries, the commit messages and the published releases stay as written.
+- One line per paragraph, 18 Nov 2026: checked 6 Dec 2026, in the notes, the release notes, and the strings in `project.yml` and the JSON files. Every paragraph and string was already one line.
+- The `commit-msg` hook with vale-ai-tells, 26 Nov 2026: checked 6 Dec 2026. The hook in `.git/hooks` is the same file as Tuner's, and it stopped a test message with tells.
+- Public-facing text is Claude's to write, 5 Dec 2026: checked 6 Dec 2026. The README and the release notes meet the rules. Left: a subtitle for the listing waits for the owner's yes. The GitHub About box is empty, as Ammy's and Issun's are, which is one decision for the three.
+- Interface text, and the rulebook it points to, 5 Dec 2026: checked 6 Dec 2026, in every string people see or hear in `Albums/`, `Shared/`, `ShareExtension/` and `project.yml`. Left: 16 proposed changes wait for the owner's yes. Music's own text on iOS 27.2, such as the sort labels and the delete question, needs a look at Music on the owner's phone.
+- Code gets a check too, 26 Nov 2026: checked 6 Dec 2026. /simplify's four angles went over the code changed since 26 Nov 2026 and the recheck's own changes.
+- The review skills, 26 Nov 2026: checked 6 Dec 2026, with SwiftUI Pro and Swift Concurrency Pro over `Albums/`, `Shared/` and `ShareExtension/`. The low finding that the review of 27 Nov 2026 left open is fixed. Left: five visible findings wait for the owner's yes, and the findings that the 27 Nov review rejected stay rejected, for its reasons.
+- A project's CLAUDE.md is the present; HISTORY.md is the past, 15 Nov 2026: checked 6 Dec 2026. CLAUDE.md's history moved to HISTORY.md.
+- Log everything during development, 15 Nov 2026: checked 6 Dec 2026. On the branch, the app and the share extension write everything they do to `albums.log` in the App Group container, through a copy of Tuner's `LogFile.swift`. Left: a way to read the file off the phone waits for the owner's yes.
+- Keep every project level, 26 Nov 2026: checked 6 Dec 2026, against Ammy, Issun and Tuner's iPhone app. Albums took Issun's handling of a cancelled lookup and Tuner's log file, and Ammy and Tuner took Albums' fixes. Left: Ammy's hairline and fitted covers, and Tuner's close button, wait for the owner's yes.
+- Follow existing design standards, 28 Nov 2026: partly checked 6 Dec 2026, in the covers' line and cropping, the share card's shadow and motion, and the icon. Left: five proposed changes wait for the owner's yes. The look audit of the screens and a look at Music on the owner's phone are still to do.
+- Flags instead of values, 24 Sept 2026: checked 6 Dec 2026. Text styles, system colours and image scales are flags, and each hard-coded number's comment says where it was measured or that it's an estimate. Left: whether Music's 20 pt margin is a system margin, for the look audit.
+- Artifacts look like iOS pages, 26 Nov 2026: doesn't apply. Albums has no artifacts.

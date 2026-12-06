@@ -40,3 +40,17 @@ The recheck left CLAUDE.md with only the rules and what is true now. The history
 **The README and the listing.** Until 5 Dec 2026 the README and the listing's subtitle and description were the owner's to write, by the global rule of the time. Commit `0a78c3a` applied that here on 3 Nov 2026, and took out the README's text and the listing's subtitle and description, which Claude had written.
 
 **The first install.** On 25 Oct 2026 it stopped at the free account's three active apps: SideStore, Ammy and Tails.
+
+**What the recheck found and changed.** One agent each checked the notes, the code, and what people see and hear. The record is "Checked against" in CLAUDE.md.
+
+**The notes.** CLAUDE.md went from 11.1 to 10.3 KB, and its history moved here. Vale's notes config found 3 errors and 12 warnings in it before and 0 errors and 3 warnings after. On 6 Dec 2026 the live listing had no subtitle, an empty description and build 19. The release notes of v1.0-b19, b6 and b5 have no Vale errors, and they stay as published.
+
+**The code.** These changes are on branch `recheck-2026-12-06`, and CI built them without a warning:
+- `Shared/LogFile.swift` is Tuner's log file, changed so the app and the share extension can share one `albums.log` in the App Group container. Each line has the name of the process that wrote it, the file is opened with `O_APPEND`, and the extension writes its last lines to disk before it closes. Every `os.Logger` call goes through it, and each line still goes to the system log. New lines cover what each screen shows, every button, the long-press menu, Share and its outcome, the library's reads and writes, each lookup with its status, size and time, each cover download, and the share extension from start to close. A deleted log file is made again, as in Tuner's and Ammy's copies.
+- The low finding that the review of 27 Nov 2026 left open is fixed. The library was filtered and sorted twice on every update of the grid, and now it is once.
+- A cancelled lookup throws `CancellationError`, as in Issun, so a cancelled pass over the albums waiting for their details stops at once.
+- `AppleMusicLink.first(in:)`, which nothing called, is gone. The grid's 600 px cover size is one constant, and the long-press card uses it too.
+- Each hard-coded number's comment says where it was measured or that it's an estimate, from the look check's list.
+- `publish-source.yml` passes Albums' config to kaydenpmd/apps' `build_source.py` with `--app-config`, in place of an inline script that merged the two.
+
+**What people see and hear.** The check didn't change any files. It proposed 22 changes, and the notes check a subtitle for the listing, "Save albums for later", which wait for the owner's yes. The notes have no record of the owner approving Albums' wording. Claude wrote it between 24 Oct and 2 Nov 2026, and "OK all six" on 28 Nov 2026 covered behaviour only. A way to read the log off the phone was proposed too, the Files app's two keys with the log copied into Documents when the app goes to the background.
