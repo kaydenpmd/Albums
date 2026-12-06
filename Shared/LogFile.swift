@@ -23,7 +23,8 @@ import os
 ///
 /// This is Tuner's ios/App/LogFile.swift with what two processes sharing one
 /// file need: the process after each stamp, O_APPEND, the App Group and
-/// `flush()`. A fix to one may belong in the other.
+/// `flush()`. Ammy's Ammy/LogFile.swift is another copy. A fix to one may
+/// belong in the others.
 enum LogFile {
     private static let maxBytes: UInt64 = 5 * 1024 * 1024
     private static let queue = DispatchQueue(label: "com.local.albums.log", qos: .utility)
