@@ -26,3 +26,17 @@ A session in Tuner asked to give Tuner's CI a deploy key on Ammy's repository, a
 Albums' publish job now checks out kaydenpmd/apps and runs its `build_source.py`. `SOURCE_DEPLOY_KEY` here holds a new key, "Albums CI: publish to source.json" on kaydenpmd/apps, made the same day and checked from the PC: it could push to kaydenpmd/apps and couldn't push to Ammy's repository. The key of 25 Oct 2026 on Ammy's repository is no longer used.
 
 The same session found 22 files here whose only change since 28 Nov 2026 was Windows line endings, and put them back as committed. `CLAUDE.md` kept its one real change, the public-facing text rule of 5 Dec 2026.
+
+## 6 Dec 2026: the recheck against the current rules
+
+The recheck left CLAUDE.md with only the rules and what is true now. The history it held is below, moved from CLAUDE.md with the owner's words as they were. This file already had some of that history, such as the deploy key of 25 Oct 2026, and it isn't repeated.
+
+**Music's colour.** iOS 27.2 took the pink-red out of the Music app, from its beta 4 of 13 Oct 2026. Its icon went black and white, and its highlights went to the system's default blue. The owner on 24 Oct 2026: "they actually changed apple music to monochrome recently", "and this means inside the app will use default blue accents instead of red", and of the icon, "make sure 60% smoothing on corners".
+
+**The album page.** Albums had an album page with a big cover, the tracks and Play until the owner had it removed on 27 Oct 2026. Its cover in the style of iOS 27, edge to edge and faded into the page, had gone on 25 Oct 2026. CLAUDE.md keeps the owner's words about that cover. It also said then that Apple's own rules discourage altering album art, without naming the rule.
+
+**The long-press menu.** On 1 Nov 2026 the plan for the menu copied Music's items, and the owner said "i'm not saying copy the buttons just the design. only have what makes sense for the library management aspect of albums". The owner also said "a tap on the main card in the long-press menu can definitely open the content full-screen", which is why the card opens the album through UIKit's context menu.
+
+**The README and the listing.** Until 5 Dec 2026 the README and the listing's subtitle and description were the owner's to write, by the global rule of the time. Commit `0a78c3a` applied that here on 3 Nov 2026, and took out the README's text and the listing's subtitle and description, which Claude had written.
+
+**The first install.** On 25 Oct 2026 it stopped at the free account's three active apps: SideStore, Ammy and Tails.
