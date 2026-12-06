@@ -18,6 +18,11 @@ struct ShareView: View {
                 .onChange(of: model.phase) { _, phase in
                     AccessibilityNotification.Announcement(Self.status(of: phase)).post()
                 }
+                // Every line goes in the log file when the sheet appears, and
+                // each line again whenever it changes.
+                .onChange(of: recorded, initial: true) { old, new in
+                    LogFile.writeChanges(from: old, to: new)
+                }
                 .navigationTitle("Albums")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -32,6 +37,15 @@ struct ShareView: View {
                     }
                 }
         }
+    }
+
+    /// What the sheet shows, one line each, for the log file.
+    private var recorded: [String] {
+        var lines = ["Share status = \(Self.status(of: model.phase))"]
+        if case .failed(let message) = model.phase {
+            lines.append("Share problem = \(message)")
+        }
+        return lines
     }
 
     /// The status line for each phase, shown on the sheet and announced.

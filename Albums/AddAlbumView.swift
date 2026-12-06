@@ -24,11 +24,15 @@ struct AddAlbumView: View {
                         .autocorrectionDisabled()
                         .submitLabel(.done)
                         .focused($isFieldFocused)
-                        .onSubmit(add)
+                        .onSubmit {
+                            LogFile.write("[screen] Done pressed on the keyboard")
+                            add()
+                        }
                         .disabled(isLooking)
 
                     // PasteButton reads the clipboard without iOS asking for permission first.
                     PasteButton(supportedContentTypes: [.url, .plainText]) { providers in
+                        LogFile.write("[screen] Paste pressed, with \(providers.count) item(s) of type \(SharedItemReader.types(of: providers))")
                         lookupTask?.cancel()
                         lookupTask = Task { await paste(providers) }
                     }
@@ -51,6 +55,7 @@ struct AddAlbumView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
+                        LogFile.write("[screen] Cancel pressed in Add Album")
                         lookupTask?.cancel()
                         dismiss()
                     }
@@ -59,16 +64,33 @@ struct AddAlbumView: View {
                     if isLooking {
                         ProgressView()
                     } else {
-                        Button("Add", action: add)
-                            .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        Button("Add") {
+                            LogFile.write("[screen] Add pressed")
+                            add()
+                        }
+                        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
             }
             .onAppear { isFieldFocused = true }
             // Swiping the sheet away doesn't go through Cancel.
             .onDisappear { lookupTask?.cancel() }
+            // Every line goes in the log file when the sheet appears, and
+            // each line again whenever it changes.
+            .onChange(of: recorded, initial: true) { old, new in
+                LogFile.writeChanges(from: old, to: new)
+            }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// What the sheet shows, one line each, for the log file.
+    private var recorded: [String] {
+        [
+            "Add Album field = \(text)",
+            "Add Album looking up = \(isLooking ? "True" : "False")",
+            "Add Album problem = \(problem ?? "")",
+        ]
     }
 
     private func paste(_ providers: [NSItemProvider]) async {
@@ -97,7 +119,7 @@ struct AddAlbumView: View {
         lookupTask?.cancel()
         lookupTask = Task {
             defer { isLooking = false }
-            // Cancelling makes the request fail as if offline, so every path
+            // Cancel can come after the lookup has answered, so every path
             // checks first. A cancelled add saves nothing, not even a pending one.
             do {
                 let album = try await AlbumMetadataService().fetchAlbum(for: link)

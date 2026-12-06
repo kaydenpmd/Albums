@@ -111,8 +111,25 @@ final class AlbumGridItemController: UIViewController, UIContextMenuInteractionD
         willPerformPreviewActionForMenuWith configuration: UIContextMenuConfiguration,
         animator: any UIContextMenuInteractionCommitAnimating
     ) {
+        LogFile.write("[screen] menu card pressed for \(item.album.logName)")
         animator.preferredCommitStyle = .pop
         animator.addAnimations(item.open)
+    }
+
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willDisplayMenuFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        LogFile.write("[screen] menu opened for \(item.album.logName)")
+    }
+
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willEndFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        LogFile.write("[screen] menu closed")
     }
 
     private static func makePreview(for album: Album) -> UIViewController {
@@ -135,6 +152,7 @@ final class AlbumGridItemController: UIViewController, UIContextMenuInteractionD
 
         let copyLink = UIAction(title: "Copy Link", image: UIImage(systemName: "link.circle.fill")) { _ in
             UIPasteboard.general.url = album.url
+            LogFile.write("[screen] Copy Link chosen for \(album.logName)")
         }
         let share = UIAction(title: "Share", image: UIImage(systemName: "square.and.arrow.up.fill")) { [weak self] _ in
             self?.share()
@@ -158,7 +176,12 @@ final class AlbumGridItemController: UIViewController, UIContextMenuInteractionD
         // iPad shows it as a popover pointing at the album.
         sheet.popoverPresentationController?.sourceView = view
         sheet.popoverPresentationController?.sourceRect = view.bounds
+        sheet.completionWithItemsHandler = { activity, completed, _, error in
+            let outcome = error?.localizedDescription ?? (completed ? "completed" : "not completed")
+            LogFile.write("[screen] share sheet closed with \(activity?.rawValue ?? "nothing chosen"), \(outcome)")
+        }
         present(sheet, animated: true)
+        LogFile.write("[screen] share sheet opened for \(item.album.logName)")
     }
 }
 
@@ -178,6 +201,7 @@ struct AlbumGridButton: View {
         .accessibilityHint("Opens in Apple Music")
         .accessibilityAction(named: Text("Copy Link")) {
             UIPasteboard.general.url = album.url
+            LogFile.write("[screen] Copy Link by VoiceOver for \(album.logName)")
         }
         .accessibilityAction(named: Text("Share"), share)
         .accessibilityAction(named: Text("Delete from Library"), delete)

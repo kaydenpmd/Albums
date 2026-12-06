@@ -2,8 +2,15 @@ import SwiftUI
 
 @main
 struct AlbumsApp: App {
-    @State private var store = AlbumStore()
+    @State private var store: AlbumStore
     @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        // The log file's first line, which says what is running, goes in
+        // ahead of this one, and the library's first read comes after it.
+        LogFile.write("[app] started")
+        _store = State(initialValue: AlbumStore())
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -11,6 +18,8 @@ struct AlbumsApp: App {
                 .environment(store)
         }
         .onChange(of: scenePhase) { _, phase in
+            // ScenePhase's own case names: active, inactive and background.
+            LogFile.write("[app] \(phase)")
             guard phase == .active else { return }
             // Albums saved from the share sheet were written by the extension while the app wasn't active.
             store.reload()

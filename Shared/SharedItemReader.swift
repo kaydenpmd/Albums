@@ -19,6 +19,11 @@ enum SharedItemReader {
         return urls
     }
 
+    /// The types the providers offer, for the log, such as "public.url, public.plain-text".
+    static func types(of providers: [NSItemProvider]) -> String {
+        providers.flatMap(\.registeredTypeIdentifiers).joined(separator: ", ")
+    }
+
     /// The first Apple Music link among `urls`, preferring albums and songs over other kinds of link.
     static func bestLink(in urls: [URL]) -> AppleMusicLink? {
         let links = urls.compactMap(AppleMusicLink.init(url:))
@@ -30,7 +35,7 @@ enum SharedItemReader {
 
     private static func loadURL(from provider: NSItemProvider) async -> URL? {
         await withCheckedContinuation { continuation in
-            provider.loadItem(forTypeIdentifier: UTType.url.identifier, options: nil) { item, _ in
+            provider.loadItem(forTypeIdentifier: UTType.url.identifier, options: nil) { item, error in
                 let url: URL?
                 switch item {
                 case let value as URL: url = value
@@ -38,6 +43,7 @@ enum SharedItemReader {
                 case let value as String: url = URL(string: value)
                 default: url = nil
                 }
+                if url == nil { logUnreadable(item, as: UTType.url.identifier, error: error) }
                 continuation.resume(returning: url)
             }
         }
@@ -45,7 +51,7 @@ enum SharedItemReader {
 
     private static func loadText(from provider: NSItemProvider) async -> String? {
         await withCheckedContinuation { continuation in
-            provider.loadItem(forTypeIdentifier: UTType.plainText.identifier, options: nil) { item, _ in
+            provider.loadItem(forTypeIdentifier: UTType.plainText.identifier, options: nil) { item, error in
                 let text: String?
                 switch item {
                 case let value as String: text = value
@@ -54,9 +60,17 @@ enum SharedItemReader {
                 case let value as URL: text = value.absoluteString
                 default: text = nil
                 }
+                if text == nil { logUnreadable(item, as: UTType.plainText.identifier, error: error) }
                 continuation.resume(returning: text)
             }
         }
+    }
+
+    /// An item that loaded as nothing this can read, with the class it came
+    /// as, because what each app hands over isn't documented anywhere.
+    private static func logUnreadable(_ item: (any NSSecureCoding)?, as typeIdentifier: String, error: (any Error)?) {
+        let given = item.map { String(describing: type(of: $0)) } ?? "nothing"
+        LogFile.write("[items] couldn't read \(typeIdentifier) from \(given): \(error?.localizedDescription ?? "no error given")")
     }
 }
 

@@ -45,12 +45,7 @@ struct AppleMusicLink: Hashable, Sendable {
         self.url = url
     }
 
-    /// Finds the first Apple Music link in some text, such as "Listen on Apple Music: https://…".
-    static func first(in text: String) -> AppleMusicLink? {
-        urls(in: text).lazy.compactMap(AppleMusicLink.init(url:)).first
-    }
-
-    /// All web links in a piece of text.
+    /// All web links in a piece of text, such as "Listen on Apple Music: https://…".
     static func urls(in text: String) -> [URL] {
         guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return [] }
         let range = NSRange(text.startIndex..<text.endIndex, in: text)

@@ -16,9 +16,9 @@ struct AlbumMenuPreview: View {
         // No stack spacing, because it would also go either side of the Spacer and
         // squeeze the title onto two lines. The gaps are padding instead.
         HStack(spacing: 0) {
-            // 600 px is the grid's size, already in memory, so the card
-            // appears with its cover rather than a placeholder.
-            ArtworkView(album: album, pixelSize: 600, cornerRadius: 16)
+            // This is the grid's size, already in memory, so the card appears
+            // with its cover rather than a placeholder.
+            ArtworkView(album: album, pixelSize: AlbumGridCell.artworkPixelSize, cornerRadius: 16)
                 .frame(width: 92, height: 92)
                 .padding(.trailing, 16)
 
@@ -75,6 +75,7 @@ private struct ConfirmDeletion: ViewModifier {
             presenting: album
         ) { album in
             Button("Delete Album", role: .destructive) {
+                LogFile.write("[screen] Delete Album pressed for \(album.logName)")
                 // A delete that can't be written leaves the album in the grid.
                 // LibraryFile logs why.
                 try? withAnimation { try store.delete(album) }

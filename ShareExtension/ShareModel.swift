@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import os
 import UIKit
 
 /// Saves whatever was shared, as quickly as it can, then closes the extension.
@@ -28,25 +27,25 @@ final class ShareModel {
     /// doesn't save anything.
     @ObservationIgnored private var isFinished = false
 
-    private nonisolated static let log = Logger(subsystem: "com.local.albums", category: "share")
-
     func save(from providers: [NSItemProvider], texts: [String]) async {
-        guard AppGroup.isShared else {
-            Self.log.error("share extension has no app group; refusing to save into a library the app can't see")
-            phase = .failed("Albums can't reach its library from the share sheet, because this install has no App Group. Reinstall it with SideStore.")
-            return
-        }
+        let started = ContinuousClock.now
+        defer { LogFile.write("[share] finished in \(LogFile.milliseconds(since: started)) ms") }
 
         // Logged because what each app passes to a share extension isn't documented
         // anywhere; this line is the record of what actually arrived.
-        let types = providers.flatMap(\.registeredTypeIdentifiers)
-        Self.log.notice("shared \(providers.count) item(s) of type \(types.joined(separator: ", "), privacy: .public)")
+        LogFile.write("[share] shared \(providers.count) item(s) of type \(SharedItemReader.types(of: providers)), and \(texts.count) post text(s)")
+
+        guard AppGroup.isShared else {
+            LogFile.write("[share] share extension has no app group; refusing to save into a library the app can't see")
+            phase = .failed("Albums can't reach its library from the share sheet, because this install has no App Group. Reinstall it with SideStore.")
+            return
+        }
 
         var urls = await SharedItemReader.urls(from: providers)
         urls += texts.flatMap { AppleMusicLink.urls(in: $0) }
         guard !isFinished else { return }
         guard let link = SharedItemReader.bestLink(in: urls) else {
-            Self.log.error("no Apple Music link among: \(urls.map(\.absoluteString).joined(separator: " "), privacy: .public)")
+            LogFile.write("[share] no Apple Music link among: \(urls.map(\.absoluteString).joined(separator: " "))")
             phase = .failed("There's no Apple Music link in what was shared.")
             return
         }
@@ -55,6 +54,7 @@ final class ShareModel {
         // An album link names the album, so a repeat needs no lookup at all,
         // unless what's saved is still waiting for its details.
         if case .album(let id) = link.target, let existing = store.album(withID: id), !existing.isPending {
+            LogFile.write("[share] \(existing.logName) is already saved, so there was no lookup")
             phase = .alreadySaved(existing)
             finish(after: .seconds(1.4))
             return
@@ -75,7 +75,7 @@ final class ShareModel {
             finish(after: .seconds(1.4))
         } catch let error as AlbumMetadataService.LookupError where error.isRetryable {
             guard !isFinished else { return }
-            Self.log.notice("saving \(link.url.absoluteString, privacy: .public) without details: \(error.localizedDescription, privacy: .public)")
+            LogFile.write("[share] saving \(link.url.absoluteString) without details: \(error.localizedDescription)")
             do {
                 try store.add(.pending(for: link))
                 phase = .savedForLater
@@ -91,11 +91,11 @@ final class ShareModel {
     }
 
     func done() {
-        close(with: onFinish)
+        close(with: onFinish, because: "Done pressed")
     }
 
     func cancel() {
-        close(with: onCancel)
+        close(with: onCancel, because: "Cancel pressed")
     }
 
     /// Closes the extension `delay` after a result.
@@ -103,23 +103,26 @@ final class ShareModel {
         // Closing on a timer would cut off VoiceOver's announcement of the
         // result, so with VoiceOver on, only Done closes the sheet.
         if UIAccessibility.isVoiceOverRunning {
-            Self.log.notice("VoiceOver is on, so only Done closes the sheet")
+            LogFile.write("[share] VoiceOver is on, so only Done closes the sheet")
             return
         }
         finishTask?.cancel()
         finishTask = Task {
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
-            close(with: onFinish)
+            close(with: onFinish, because: "closing on its own, \(delay) after the result")
         }
     }
 
     /// Closes the extension once, by Cancel, Done or the timer, whichever
-    /// comes first.
-    private func close(with handler: () -> Void) {
+    /// comes first. The log line is on disk before the extension closes,
+    /// because iOS can end the extension's process soon after.
+    private func close(with handler: () -> Void, because reason: String) {
         guard !isFinished else { return }
         isFinished = true
         finishTask?.cancel()
+        LogFile.write("[share] \(reason)")
+        LogFile.flush()
         handler()
     }
 }
