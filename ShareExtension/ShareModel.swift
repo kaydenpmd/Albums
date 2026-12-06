@@ -98,7 +98,9 @@ final class ShareModel {
         close(with: onCancel, because: "Cancel pressed")
     }
 
-    /// Closes the extension `delay` after a result.
+    /// Closes the extension `delay` after a result. The 1.4 and 2.5 second
+    /// delays its callers pass were chosen in the first version. Nobody
+    /// measured them, and iOS has no system value for them.
     private func finish(after delay: Duration) {
         // Closing on a timer would cut off VoiceOver's announcement of the
         // result, so with VoiceOver on, only Done closes the sheet.

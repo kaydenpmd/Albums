@@ -6,7 +6,9 @@ import SwiftUI
 /// iPhone: a 300 pt card; a 92 pt cover inset 16 pt, its 16 pt corners
 /// concentric with the card's 32 pt ones; a 16 pt gap to the text; a 17 pt
 /// semibold title over a 15 pt artist; a regular-weight chevron 12 pt from the
-/// edge.
+/// edge. The 2 pt between the title and the artist and the 8 pt minimum
+/// before the chevron are estimates. Nobody measured them, and no system
+/// value exists for them.
 struct AlbumMenuPreview: View {
     static let width: CGFloat = 300
 

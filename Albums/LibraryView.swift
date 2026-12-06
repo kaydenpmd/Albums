@@ -6,7 +6,14 @@ import SwiftUI
 /// Measurements are from iOS 26 and 27.2 screenshots of Music's two-column
 /// tiles on a 402 pt iPhone: 20 pt margins, a 12 pt gap between columns,
 /// 175 pt tiles with 7 pt continuous corners and no shadow, then title and
-/// artist in 13 pt on one line each.
+/// artist in 13 pt on one line each. The 5 pt above the title and the 16 pt
+/// between rows come from the same screenshots, the 16 from a low-resolution
+/// one, as the design library's Music notes record.
+///
+/// Chosen, not measured: the adaptive columns' 150 and 240 pt bounds, so a
+/// 402 pt iPhone gets two 175 pt columns. Estimated: the grid's 4 pt at the
+/// top and 24 pt at the bottom, and the 3 pt between a title and its
+/// explicit badge. No system value exists for any of them.
 struct LibraryView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.openURL) private var openURL
@@ -150,7 +157,8 @@ struct LibraryView: View {
 
 /// Shown when this install has no App Group, so the share extension and the app
 /// each have a library of their own. Without it, albums shared from Apple Music
-/// would seem to vanish.
+/// would seem to vanish. Its 12 pt padding and 12 pt corners are estimates
+/// with no reference, and no system value exists for them.
 private struct SharingUnavailableNotice: View {
     var body: some View {
         Label {

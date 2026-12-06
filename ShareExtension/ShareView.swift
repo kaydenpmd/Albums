@@ -11,6 +11,7 @@ struct ShareView: View {
         NavigationStack {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // An estimate, with no reference and no system value.
                 .padding(24)
                 .animation(.snappy, value: model.phase)
                 // VoiceOver doesn't read a result as it appears, so its status
@@ -87,6 +88,10 @@ struct ShareView: View {
     }
 }
 
+/// The saved album. The 220 pt width goes with the 700 px artwork cache, as
+/// CLAUDE.md says, and the 10 pt corners match the design library's estimate
+/// of about 10 pt for Music's album page on iOS 26.4. The 20, 2 and 24 pt
+/// gaps have no reference, and no system value exists for them.
 private struct SavedAlbumCard: View {
     let album: Album
     let status: String

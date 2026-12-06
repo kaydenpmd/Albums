@@ -1,6 +1,9 @@
 import SwiftUI
 
-/// Square album artwork with Apple Music's rounded corners, hairline edge, and music-note placeholder.
+/// Square album artwork with Apple Music's rounded corners and music-note
+/// placeholder. The hairline edge is the owner's rule for every picture.
+/// Music draws at most a barely darker 1 px edge, as the design library's
+/// Music notes record.
 struct ArtworkView: View {
     let album: Album
     /// Pixel size to decode at; pick roughly the displayed size × screen scale.
@@ -21,6 +24,8 @@ struct ArtworkView: View {
                         .scaledToFill()
                 } else {
                     GeometryReader { proxy in
+                        // The note at 30% of the side is an estimate, because
+                        // Music's placeholder hasn't been measured.
                         Image(systemName: "music.note")
                             .font(.system(size: proxy.size.width * 0.3))
                             .foregroundStyle(.tertiary)
