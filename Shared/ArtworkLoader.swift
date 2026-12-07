@@ -56,6 +56,7 @@ final class ArtworkLoader {
         }
         // Unreadable file: remove it so the next attempt downloads a fresh copy.
         try? FileManager.default.removeItem(at: file)
+        LogFile.write("[artwork] couldn't read the saved cover of \(album.logName), so it was removed")
         return nil
     }
 
@@ -65,17 +66,24 @@ final class ArtworkLoader {
             return file
         }
         guard let remote = album.artworkURL(pixelSize: storedPixelSize) else { return nil }
+        let started = ContinuousClock.now
         do {
             // Bounded, because the share sheet waits on this before closing.
             let (data, response) = try await URLSession.shared.data(for: URLRequest(url: remote, timeoutInterval: 10))
-            guard (response as? HTTPURLResponse)?.statusCode == 200,
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            guard status == 200,
                   let source = CGImageSourceCreateWithData(data as CFData, nil),
                   CGImageSourceGetCount(source) > 0
-            else { return nil }
+            else {
+                LogFile.write("[artwork] the cover of \(album.logName) answered \(status) in \(LogFile.milliseconds(since: started)) ms, with no image this can read")
+                return nil
+            }
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: file, options: .atomic)
+            LogFile.write("[artwork] downloaded the cover of \(album.logName) in \(LogFile.milliseconds(since: started)) ms, \(data.count) bytes")
             return file
         } catch {
+            LogFile.write("[artwork] couldn't download or save the cover of \(album.logName) after \(LogFile.milliseconds(since: started)) ms: \(error.localizedDescription)")
             return nil
         }
     }

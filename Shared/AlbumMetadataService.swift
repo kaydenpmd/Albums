@@ -1,5 +1,4 @@
 import Foundation
-import os
 
 /// Looks up an album's details from Apple's public catalog.
 ///
@@ -21,15 +20,15 @@ struct AlbumMetadataService: Sendable {
         var errorDescription: String? {
             switch self {
             case .unsupportedLink(let kind) where kind == "library":
-                return "That's a link to your own library. Share the album from its Apple Music page instead."
+                return "That’s a link to your Apple Music library. Share the album from its Apple Music page instead."
             case .unsupportedLink:
-                return "Only albums and songs can be saved."
+                return "You can add only albums and songs."
             case .notInCatalog:
-                return "Apple Music doesn't have that album."
+                return "Apple Music doesn’t have that album."
             case .offline:
-                return "You're offline."
+                return "You’re offline."
             case .failed(let why):
-                return "Couldn't reach Apple Music (\(why))."
+                return "Couldn’t reach Apple Music (\(why))."
             }
         }
 
@@ -42,9 +41,10 @@ struct AlbumMetadataService: Sendable {
         }
     }
 
-    private static let log = Logger(subsystem: "com.local.albums", category: "lookup")
-
+    /// Throws `CancellationError` when the task is cancelled, which is neither
+    /// an answer nor a failure worth asking again for.
     func fetchAlbum(for link: AppleMusicLink) async throws -> Album {
+        LogFile.write("[lookup] looking up \(link.url.absoluteString)")
         switch link.target {
         case .album(let id):
             return try await album(id: id, storefront: link.storefront)
@@ -59,7 +59,7 @@ struct AlbumMetadataService: Sendable {
             }
             return try await album(id: String(collectionID), storefront: link.storefront)
         case .unsupported(let kind):
-            Self.log.notice("not an album or song link (\(kind, privacy: .public)): \(link.url.absoluteString, privacy: .public)")
+            LogFile.write("[lookup] the link's kind is \(kind), not album or song")
             throw LookupError.unsupportedLink(kind: kind)
         }
     }
@@ -90,14 +90,15 @@ struct AlbumMetadataService: Sendable {
 
         // A retryable failure outranks "not here" from the other
         // countries, because the one that failed may be the only one with the album.
+        // A cancellation isn't a LookupError, so it ends the loop.
         var retryable: LookupError?
         for country in countries {
             do {
                 let items = try await request(id: id, country: country)
                 if accept(items) { return items }
-                Self.log.notice("id \(id, privacy: .public) not in the catalog for country \(country ?? "(none)", privacy: .public)")
+                LogFile.write("[lookup] id \(id) not in the catalog for country \(country ?? "(none)")")
             } catch let error as LookupError {
-                Self.log.error("lookup of id \(id, privacy: .public) for country \(country ?? "(none)", privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+                LogFile.write("[lookup] id \(id) for country \(country ?? "(none)") failed: \(error.localizedDescription)")
                 // With no connection, the lookup fails in every country; don't spend three timeouts finding that out.
                 if case .offline = error { throw error }
                 if error.isRetryable { retryable = error }
@@ -120,16 +121,28 @@ struct AlbumMetadataService: Sendable {
             throw LookupError.failed("couldn't build the lookup URL")
         }
 
+        let subject = "[lookup] id \(id) for country \(country ?? "(none)")"
+        let started = ContinuousClock.now
         let data: Data
         let response: URLResponse
         do {
             (data, response) = try await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 10))
         } catch {
+            let elapsed = LogFile.milliseconds(since: started)
+            // The task was cancelled, such as by Cancel in Add Album. URLSession
+            // reports it as a URLError that would read as a failure worth asking
+            // again for.
+            if Task.isCancelled {
+                LogFile.write("\(subject) cancelled after \(elapsed) ms")
+                throw CancellationError()
+            }
+            LogFile.write("\(subject) got no answer in \(elapsed) ms: \(error.localizedDescription)")
             if error.isConnectivityProblem { throw LookupError.offline }
             throw LookupError.failed(error.localizedDescription)
         }
 
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        LogFile.write("\(subject) answered \(status) in \(LogFile.milliseconds(since: started)) ms, \(data.count) bytes")
         guard status == 200 else {
             // 400 is the API refusing the request's parameters: a country code
             // ("zz", "419") or an ID it can't read (a 20-digit number). Asking
@@ -142,6 +155,7 @@ struct AlbumMetadataService: Sendable {
         do {
             return try JSONDecoder().decode(LookupResponse.self, from: data).results
         } catch {
+            LogFile.write("\(subject) answered with JSON this can't read: \(error)")
             throw LookupError.failed("unreadable lookup response")
         }
     }

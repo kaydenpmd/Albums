@@ -1,5 +1,4 @@
 import Foundation
-import os
 
 /// The App Group the app and its share extension both open, so an album saved
 /// from the share sheet is in the same library the app shows.
@@ -12,8 +11,6 @@ import os
 /// signature. So this reads the signature, the way SideStore finds its own
 /// group (`Bundle.appGroups` in its Bundle+AltStore.swift).
 enum AppGroup {
-    private static let log = Logger(subsystem: "com.local.albums", category: "storage")
-
     /// The group as built, from Info.plist (project.yml sets it).
     static let declaredIdentifier: String =
         Bundle.main.object(forInfoDictionaryKey: "AppGroupIdentifier") as? String ?? "group.com.local.albums"
@@ -23,10 +20,10 @@ enum AppGroup {
     static let identifier: String? = {
         let tried = AppGroup.candidates()
         for candidate in tried where FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: candidate) != nil {
-            AppGroup.log.notice("using app group \(candidate, privacy: .public)")
+            LogFile.write("[app group] using \(candidate)")
             return candidate
         }
-        AppGroup.log.error("no usable app group; tried \(tried.joined(separator: ", "), privacy: .public). The library is private to this process, so albums shared from other apps won't reach the app.")
+        LogFile.write("[app group] no usable app group; tried \(tried.joined(separator: ", ")). The library is private to this process, so albums shared from other apps won't reach the app.")
         return nil
     }()
 
@@ -50,7 +47,7 @@ enum AppGroup {
         let signed = CodeSignature.appGroups()
         var result = signed.filter { $0.hasPrefix(declaredIdentifier) } + signed.filter { !$0.hasPrefix(declaredIdentifier) }
         if signed.isEmpty {
-            log.notice("no app groups in this binary's code signature")
+            LogFile.write("[app group] no app groups in this binary's code signature")
         }
 
         // SideStore renames the app `com.local.albums.<TEAMID>` and the extension
@@ -76,8 +73,6 @@ enum AppGroup {
 /// an XML plist. Multi-byte fields in the Mach-O header are little-endian on
 /// arm64, and everything inside the signature is big-endian.
 enum CodeSignature {
-    private static let log = Logger(subsystem: "com.local.albums", category: "storage")
-
     static func appGroups() -> [String] {
         entitlements()?["com.apple.security.application-groups"] as? [String] ?? []
     }
@@ -86,19 +81,19 @@ enum CodeSignature {
         guard let url = Bundle.main.executableURL,
               let data = try? Data(contentsOf: url, options: .alwaysMapped)
         else {
-            log.error("couldn't read this process's executable to find its entitlements")
+            LogFile.write("[app group] couldn't read this process's executable to find its entitlements")
             return nil
         }
         guard let sliceStart = arm64SliceOffset(in: data) else {
-            log.error("executable isn't a 64-bit Mach-O file this can read")
+            LogFile.write("[app group] executable isn't a 64-bit Mach-O file this can read")
             return nil
         }
         guard let plist = entitlementsPlist(in: data, sliceStart: sliceStart) else {
-            log.notice("executable has no embedded entitlements")
+            LogFile.write("[app group] executable has no embedded entitlements")
             return nil
         }
         guard let entitlements = try? PropertyListSerialization.propertyList(from: plist, format: nil) as? [String: Any] else {
-            log.error("embedded entitlements aren't a readable plist")
+            LogFile.write("[app group] embedded entitlements aren't a readable plist")
             return nil
         }
         return entitlements

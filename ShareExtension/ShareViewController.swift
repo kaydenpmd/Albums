@@ -34,4 +34,11 @@ final class ShareViewController: UIViewController {
         let texts = items.compactMap { $0.attributedContentText?.string }
         Task { await model.save(from: providers, texts: texts) }
     }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        // The line goes to disk at once, because iOS can end the process soon after.
+        LogFile.write("[screen] sheet closed")
+        LogFile.flush()
+    }
 }

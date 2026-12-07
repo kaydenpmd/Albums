@@ -17,18 +17,24 @@ struct AddAlbumView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("music.apple.com/…", text: $text)
+                    // The label is what VoiceOver calls the field, and the
+                    // prompt shows the format (HIG, Writing).
+                    TextField("Link", text: $text, prompt: Text("music.apple.com/…"))
                         .keyboardType(.URL)
                         .textContentType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .submitLabel(.done)
                         .focused($isFieldFocused)
-                        .onSubmit(add)
+                        .onSubmit {
+                            LogFile.write("[screen] Done pressed on the keyboard")
+                            add()
+                        }
                         .disabled(isLooking)
 
                     // PasteButton reads the clipboard without iOS asking for permission first.
                     PasteButton(supportedContentTypes: [.url, .plainText]) { providers in
+                        LogFile.write("[screen] Paste pressed, with \(providers.count) item(s) of type \(SharedItemReader.types(of: providers))")
                         lookupTask?.cancel()
                         lookupTask = Task { await paste(providers) }
                     }
@@ -36,13 +42,15 @@ struct AddAlbumView: View {
                     .buttonBorderShape(.capsule)
                     .disabled(isLooking)
                 } footer: {
-                    Text("Paste a link to an album or song. In Apple Music, tap Share, then Copy.")
+                    Text("Paste a link to an album or song. In Apple Music, tap Share, and then tap Copy.")
                 }
 
                 if let problem {
                     Section {
+                        // Touch and hold offers Copy (HIG, Labels).
                         Label(problem, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
                     }
                 }
             }
@@ -51,6 +59,7 @@ struct AddAlbumView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
+                        LogFile.write("[screen] Cancel pressed in Add Album")
                         lookupTask?.cancel()
                         dismiss()
                     }
@@ -59,16 +68,33 @@ struct AddAlbumView: View {
                     if isLooking {
                         ProgressView()
                     } else {
-                        Button("Add", action: add)
-                            .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        Button("Add") {
+                            LogFile.write("[screen] Add pressed")
+                            add()
+                        }
+                        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
             }
             .onAppear { isFieldFocused = true }
             // Swiping the sheet away doesn't go through Cancel.
             .onDisappear { lookupTask?.cancel() }
+            // Every line goes in the log file when the sheet appears, and
+            // each line again whenever it changes.
+            .onChange(of: recorded, initial: true) { old, new in
+                LogFile.writeChanges(from: old, to: new)
+            }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// What the sheet shows, one line each, for the log file.
+    private var recorded: [String] {
+        [
+            "Add Album field = \(text)",
+            "Add Album looking up = \(isLooking ? "True" : "False")",
+            "Add Album problem = \(problem ?? "")",
+        ]
     }
 
     private func paste(_ providers: [NSItemProvider]) async {
@@ -77,7 +103,7 @@ struct AddAlbumView: View {
         // whether this paste was cancelled during it.
         guard !Task.isCancelled else { return }
         guard let link = SharedItemReader.bestLink(in: urls) else {
-            report("There's no Apple Music link on the clipboard.")
+            report("Copy a link to an album or song in Apple Music, and then tap Paste.")
             return
         }
         text = link.url.absoluteString
@@ -87,7 +113,7 @@ struct AddAlbumView: View {
     private func add() {
         guard !isLooking else { return }
         guard let link = SharedItemReader.bestLink(in: AppleMusicLink.urls(in: text)) else {
-            report("That isn't an Apple Music link.")
+            report("Enter a link to an album or song in Apple Music.")
             return
         }
         problem = nil
@@ -97,7 +123,7 @@ struct AddAlbumView: View {
         lookupTask?.cancel()
         lookupTask = Task {
             defer { isLooking = false }
-            // Cancelling makes the request fail as if offline, so every path
+            // Cancel can come after the lookup has answered, so every path
             // checks first. A cancelled add saves nothing, not even a pending one.
             do {
                 let album = try await AlbumMetadataService().fetchAlbum(for: link)

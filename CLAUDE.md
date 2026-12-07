@@ -48,6 +48,12 @@ The push into kaydenpmd/apps uses the `SOURCE_DEPLOY_KEY` secret, an SSH deploy 
 
 `Library.json` in the App Group container holds the library, and both processes write it. A change to the library reads the file, changes it and writes it back under `NSFileCoordinator`, so neither process overwrites the other's albums. The app reloads the file when it becomes active. An unreadable file is moved aside as `Library-unreadable-<time>.json` and never overwritten. A change that can't be written leaves the library in memory as it was, and `LibraryFile` logs the error. Add Album and the share sheet then show the system's description of the error. A failed delete leaves the album in the grid with no message, the owner's choice of 28 Nov 2026. Artwork is cached as `Artwork/<id>-<pixels>.jpg` in the same container, at 700 px for the share sheet's 220 pt card on a 3× screen, so covers the extension fetched show in the app at once.
 
+## The log file
+
+The app and the share extension write everything they do to `albums.log` in the App Group container (`Shared/LogFile.swift`), and past 5 MB it moves to `albums.log.old`. After its time stamp, each line names the process that wrote it, and a tag such as `[screen]`, `[share]`, `[library]` or `[lookup]` names the part. Each line also goes to the system log. **A new thing the app or the extension does gets a line.**
+
+`LogFile.swift` is a copy of Tuner's, with what two processes sharing one file need, and Ammy has another copy. A fix to one goes to all three.
+
 ## Status on 6 Dec 2026
 
 The latest release is build 19 (1.0) of 28 Nov 2026, "Albums now says when it can't save an album". It compiled in CI with no Swift errors or warnings, and Kayden's Source offers it. The live listing has no subtitle or description (checked 6 Dec 2026).
@@ -68,7 +74,7 @@ On 11 Nov 2026 the owner had build 6 installed and said "it's working as intende
 
 ## Open
 
-- Logging doesn't meet the global rule "Log everything during development". Albums logs only lookups, the share extension, the App Group check and failed library writes, through `os.Logger`, and doesn't write a log file.
+- Nothing can read `albums.log` off the phone yet, because the Files app can't show the App Group container. Copying the log into Documents, with Info.plist's file-sharing keys, waits for the owner's yes (HISTORY.md, 6 Dec 2026).
 - The owner hasn't decided whether the share sheet's Couldn't Save announcement should also read the reason shown under it.
 - A look audit of the app's own screens is chosen and not started. On 28 Nov 2026 the owner chose a CI simulator run that captures the screens of Albums and Ammy, to measure them against Apple's apps. The plan is in `C:\Users\links\Repos\Kayden's PC\HISTORY.md`, 2 Dec 2026.
 

@@ -105,8 +105,13 @@ extension Album {
 
     var displayArtist: String { isPending ? "Apple Music" : artist }
 
+    /// How the log file names the album: its ID and title, or its ID alone
+    /// while it waits for its details.
+    var logName: String { isPending ? id : "\(id) \"\(title)\"" }
+
     /// Artwork URL at a given square pixel size. Apple's image CDN renders any size on request
     /// when the last path component is rewritten, for example `…/100x100bb.jpg` becomes `…/600x600bb.jpg`.
+    /// Ammy's `NowPlayingMonitor.sized(_:pixels:)` is the same function.
     func artworkURL(pixelSize: Int) -> URL? {
         guard let artworkURL else { return nil }
         guard artworkURL.host()?.hasSuffix("mzstatic.com") == true,

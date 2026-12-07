@@ -6,7 +6,14 @@ import SwiftUI
 /// Measurements are from iOS 26 and 27.2 screenshots of Music's two-column
 /// tiles on a 402 pt iPhone: 20 pt margins, a 12 pt gap between columns,
 /// 175 pt tiles with 7 pt continuous corners and no shadow, then title and
-/// artist in 13 pt on one line each.
+/// artist in 13 pt on one line each. The 5 pt above the title and the 16 pt
+/// between rows come from the same screenshots, the 16 from a low-resolution
+/// one, as the design library's Music notes record.
+///
+/// Chosen, not measured: the adaptive columns' 150 and 240 pt bounds, so a
+/// 402 pt iPhone gets two 175 pt columns. Estimated: the grid's 4 pt at the
+/// top and 24 pt at the bottom, and the 3 pt between a title and its
+/// explicit badge. No system value exists for any of them.
 struct LibraryView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.openURL) private var openURL
@@ -20,6 +27,9 @@ struct LibraryView: View {
     ]
 
     var body: some View {
+        // The albums are filtered and sorted once, for the grid, the empty
+        // state and the log.
+        let albums = visibleAlbums
         NavigationStack {
             ScrollView {
                 if !AppGroup.isShared {
@@ -28,10 +38,10 @@ struct LibraryView: View {
                         .padding(.bottom, 12)
                 }
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                    ForEach(visibleAlbums) { album in
+                    ForEach(albums) { album in
                         AlbumGridItem(
                             album: album,
-                            open: { openURL(album.url) },
+                            open: { openAlbum(album) },
                             delete: { albumPendingDeletion = album }
                         )
                     }
@@ -45,16 +55,44 @@ struct LibraryView: View {
             // Albums"; iOS 26's default on iPhone is a bar at the bottom.
             .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Find in Albums")
             .refreshable {
+                LogFile.write("[screen] pulled to refresh")
                 store.reload()
                 await store.resolvePendingAlbums()
             }
             .toolbar { toolbarContent }
-            .overlay { emptyState }
+            .overlay { emptyState(showing: albums) }
             .sheet(isPresented: $isAddingAlbum) {
                 AddAlbumView()
                     .environment(store)
             }
             .confirmDeletion(of: $albumPendingDeletion, in: store)
+            // Every line goes in the log file when the screen appears, and
+            // each line again whenever it changes.
+            .onChange(of: recorded(showing: albums), initial: true) { old, new in
+                LogFile.writeChanges(from: old, to: new)
+            }
+        }
+    }
+
+    /// What the screen shows and what was asked of it, one line each, for
+    /// the log file.
+    private func recorded(showing albums: [Album]) -> [String] {
+        [
+            "Albums = \(store.albums.count)",
+            "Waiting for details = \(store.albums.count(where: \.isPending))",
+            "Shown = \(albums.count)",
+            "Sort = \(sort.label)",
+            "Search = \(searchText)",
+            "App Group notice = \(AppGroup.isShared ? "False" : "True")",
+            "Add Album = \(isAddingAlbum ? "True" : "False")",
+            "Delete question = \(albumPendingDeletion?.logName ?? "")",
+        ]
+    }
+
+    /// Opens the album's link, which iOS hands to Apple Music.
+    private func openAlbum(_ album: Album) {
+        openURL(album.url) { accepted in
+            LogFile.write("[screen] \(accepted ? "opened" : "couldn't open") \(album.logName) in Apple Music")
         }
     }
 
@@ -100,17 +138,17 @@ struct LibraryView: View {
     }
 
     @ViewBuilder
-    private var emptyState: some View {
+    private func emptyState(showing albums: [Album]) -> some View {
         if store.albums.isEmpty {
             ContentUnavailableView {
                 Label("No Albums Yet", systemImage: "square.stack")
             } description: {
-                Text("In Apple Music, tap Share on an album and choose Albums. Or paste a link here.")
+                Text("In Apple Music, tap Share on an album, and then tap Albums. To paste a link instead, tap Add Album.")
             } actions: {
                 Button("Add Album") { isAddingAlbum = true }
                     .buttonStyle(.borderedProminent)
             }
-        } else if visibleAlbums.isEmpty {
+        } else if albums.isEmpty {
             // Only a search can hide every album.
             ContentUnavailableView.search(text: searchQuery)
         }
@@ -119,11 +157,12 @@ struct LibraryView: View {
 
 /// Shown when this install has no App Group, so the share extension and the app
 /// each have a library of their own. Without it, albums shared from Apple Music
-/// would seem to vanish.
+/// would seem to vanish. Its 12 pt padding and 12 pt corners are estimates
+/// with no reference, and no system value exists for them.
 private struct SharingUnavailableNotice: View {
     var body: some View {
         Label {
-            Text("Albums shared from Apple Music can't reach this library, because this install has no App Group. Reinstall the app with SideStore to fix it. Pasted links still work.")
+            Text("This copy of Albums has no App Group, so it can’t add albums you share from Apple Music. Reinstall Albums with an app that supports App Groups, such as AltStore or SideStore. Pasted links still work.")
         } icon: {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(.yellow)
@@ -138,11 +177,14 @@ private struct SharingUnavailableNotice: View {
 
 /// One grid item: artwork, then title and artist on a single line each.
 struct AlbumGridCell: View {
+    /// The grid loads covers at this size, and the long-press card uses it too.
+    static let artworkPixelSize = 600
+
     let album: Album
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ArtworkView(album: album, pixelSize: 600, cornerRadius: 7)
+            ArtworkView(album: album, pixelSize: Self.artworkPixelSize, cornerRadius: 7)
 
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 3) {

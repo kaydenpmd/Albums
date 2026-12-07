@@ -1,14 +1,14 @@
 """App icon: the library's 2x2 album grid, with a bookmark on the first tile
 (saved for later). The tiles have Figma's 60% corner smoothing, the iOS
-squircle. Black on white, and white on black for dark mode, like the
-monochrome Music icon in iOS 27.2.
+squircle. Black on white, and white on the system's own dark background
+for dark mode, like the monochrome Music icon in iOS 27.2.
 
     python scripts/make_icon.py Albums/Assets.xcassets/AppIcon.appiconset
 
 writes AppIcon.png, AppIcon-Dark.png and AppIcon-Tinted.png. Needs Pillow."""
 import math
 import sys
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw
 
 S = 1024
 SS = 4  # supersample for smooth edges
@@ -60,26 +60,30 @@ def squircle(x0, y0, x1, y1, R, smoothing=0.6):
     pts += [(x0 + v, y0 - u) for u, v in corner]         # top left
     return pts
 
-def icon(top, bottom, tiles, bookmark, shadow_rgba, out, grayscale=False):
-    img = Image.new("RGB", (W, W))
-    d = ImageDraw.Draw(img)
-    for y in range(W):
-        d.line([(0, y), (W, y)], fill=lerp(top, bottom, y / (W - 1)))
-    img = img.convert("RGBA")
+def icon(background, tiles, bookmark, out, grayscale=False):
+    """background is a (top, bottom) gradient, or None for the dark icon, whose
+    background Apple asks to be transparent so the system's own shows through
+    (design library, apple/ios-app-icons/NOTES.md). No icon has a shadow,
+    because Apple's icon guidance says not to bake one in."""
+    if background:
+        top, bottom = background
+        img = Image.new("RGB", (W, W))
+        d = ImageDraw.Draw(img)
+        for y in range(W):
+            d.line([(0, y), (W, y)], fill=lerp(top, bottom, y / (W - 1)))
+        img = img.convert("RGBA")
+    else:
+        img = Image.new("RGBA", (W, W), (0, 0, 0, 0))
 
     margin, gap = 214 * SS, 48 * SS
     tile = (W - 2 * margin - gap) // 2
     radius = 46 * SS
-    shadow = Image.new("RGBA", (W, W), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(shadow)
     layer = Image.new("RGBA", (W, W), (0, 0, 0, 0))
     ld = ImageDraw.Draw(layer)
     for i in range(4):
         x = margin + (i % 2) * (tile + gap)
         y = margin + (i // 2) * (tile + gap)
-        sd.polygon(squircle(x, y + 12 * SS, x + tile, y + tile + 12 * SS, radius), fill=shadow_rgba)
         ld.polygon(squircle(x, y, x + tile, y + tile, radius), fill=tiles[i] + (255,))
-    img = Image.alpha_composite(img, shadow.filter(ImageFilter.GaussianBlur(18 * SS)))
     img = Image.alpha_composite(img, layer)
 
     # Drawn through the first tile's own shape, so it can't extend past the curve.
@@ -92,17 +96,22 @@ def icon(top, bottom, tiles, bookmark, shadow_rgba, out, grayscale=False):
     clip = Image.new("L", (W, W), 0)
     ImageDraw.Draw(clip).polygon(squircle(margin, margin, margin + tile, margin + tile, radius), fill=255)
     mask = ImageChops.multiply(ribbon, clip)
-    img.paste(Image.new("RGBA", (W, W), bookmark + (255,)), (0, 0), mask)
+    if background:
+        img.paste(Image.new("RGBA", (W, W), bookmark + (255,)), (0, 0), mask)
+        img = img.convert("RGB")
+    else:
+        # The bookmark is the background's colour on the other icons, so here
+        # it's cut out of the tile and the system's background shows through.
+        img.putalpha(ImageChops.multiply(img.getchannel("A"), ImageChops.invert(mask)))
 
-    img = img.convert("RGB").resize((S, S), Image.LANCZOS)
+    img = img.resize((S, S), Image.LANCZOS)
     if grayscale:
         img = img.convert("L").convert("RGB")
     img.save(out)
 
 folder = sys.argv[1]
-icon((255, 255, 255), (238, 238, 242), [(20, 20, 22), (88, 88, 92), (88, 88, 92), (160, 160, 166)],
-     (255, 255, 255), (0, 0, 0, 40), f"{folder}/AppIcon.png")
-icon((40, 40, 44), (6, 6, 8), [(250, 250, 252), (172, 172, 178), (172, 172, 178), (104, 104, 110)],
-     (0, 0, 0), (0, 0, 0, 120), f"{folder}/AppIcon-Dark.png")
-icon((40, 40, 44), (6, 6, 8), [(250, 250, 252), (172, 172, 178), (172, 172, 178), (104, 104, 110)],
-     (0, 0, 0), (0, 0, 0, 120), f"{folder}/AppIcon-Tinted.png", grayscale=True)
+LIGHT_TILES = [(20, 20, 22), (88, 88, 92), (88, 88, 92), (160, 160, 166)]
+DARK_TILES = [(250, 250, 252), (172, 172, 178), (172, 172, 178), (104, 104, 110)]
+icon(((255, 255, 255), (238, 238, 242)), LIGHT_TILES, (255, 255, 255), f"{folder}/AppIcon.png")
+icon(None, DARK_TILES, None, f"{folder}/AppIcon-Dark.png")
+icon(((40, 40, 44), (6, 6, 8)), DARK_TILES, (0, 0, 0), f"{folder}/AppIcon-Tinted.png", grayscale=True)

@@ -6,7 +6,9 @@ import SwiftUI
 /// iPhone: a 300 pt card; a 92 pt cover inset 16 pt, its 16 pt corners
 /// concentric with the card's 32 pt ones; a 16 pt gap to the text; a 17 pt
 /// semibold title over a 15 pt artist; a regular-weight chevron 12 pt from the
-/// edge.
+/// edge. The 2 pt between the title and the artist and the 8 pt minimum
+/// before the chevron are estimates. Nobody measured them, and no system
+/// value exists for them.
 struct AlbumMenuPreview: View {
     static let width: CGFloat = 300
 
@@ -16,9 +18,9 @@ struct AlbumMenuPreview: View {
         // No stack spacing, because it would also go either side of the Spacer and
         // squeeze the title onto two lines. The gaps are padding instead.
         HStack(spacing: 0) {
-            // 600 px is the grid's size, already in memory, so the card
-            // appears with its cover rather than a placeholder.
-            ArtworkView(album: album, pixelSize: 600, cornerRadius: 16)
+            // This is the grid's size, already in memory, so the card appears
+            // with its cover rather than a placeholder.
+            ArtworkView(album: album, pixelSize: AlbumGridCell.artworkPixelSize, cornerRadius: 16)
                 .frame(width: 92, height: 92)
                 .padding(.trailing, 16)
 
@@ -75,12 +77,13 @@ private struct ConfirmDeletion: ViewModifier {
             presenting: album
         ) { album in
             Button("Delete Album", role: .destructive) {
+                LogFile.write("[screen] Delete Album pressed for \(album.logName)")
                 // A delete that can't be written leaves the album in the grid.
                 // LibraryFile logs why.
                 try? withAnimation { try store.delete(album) }
             }
         } message: { album in
-            Text("\u{201C}\(album.displayTitle)\u{201D} will be removed from Albums. It stays in Apple Music.")
+            Text("\u{201C}\(album.displayTitle)\u{201D} stays in Apple Music.")
         }
     }
 }
