@@ -54,3 +54,40 @@ The recheck left CLAUDE.md with only the rules and what is true now. The history
 - `publish-source.yml` passes Albums' config to kaydenpmd/apps' `build_source.py` with `--app-config`, in place of an inline script that merged the two.
 
 **What people see and hear.** The check didn't change any files. It proposed 22 changes, and the notes check a subtitle for the listing, "Save albums for later", which wait for the owner's yes. The notes have no record of the owner approving Albums' wording. Claude wrote it between 24 Oct and 2 Nov 2026, and "OK all six" on 28 Nov 2026 covered behaviour only. A way to read the log off the phone was proposed too, the Files app's two keys with the log copied into Documents when the app goes to the background.
+
+## 7 Dec 2026: the owner's answers to the recheck, and build 33
+
+The owner answered the recheck's proposals on 7 Dec 2026, in the session that made them. Each change had a code, B1 to B25 for Albums. The owner's words, which answer for Ammy and the site too:
+
+> a17: too technical for a description imo. the only things i want to really advertise the app on are its versatility in where to send music. and don't even try to make that sound cooler than it is. don't mansplain the superfluous stuff like the history page. that's a given. nobody cares / b19: don't name just sidestore. altstore and other sideloading methods exist too. in fact most people are probably using altstore currently / otherwise i think i like all your ideas. now for the questions: / q1: keep the notifications / q2: keep / q3: release
+
+What changed, by code:
+
+- B1. Covers have a hairline in the system's separator colour, one device pixel wide, drawn only on a cover that has loaded.
+- B2. A cover that isn't square fits inside its square, centred.
+- B3. The share sheet's cover has no shadow.
+- B4. The share result has no bounce or zoom. It fades in.
+- B5. The share sheet closes with Apple's close button, where Done was.
+- B6. VoiceOver calls the link field "Link".
+- B7. The error under the link field and the reason in the share sheet can be selected and copied.
+- B8. VoiceOver reads the reason after the status.
+- B9. Every string people see has curly apostrophes.
+- B10. The delete question's message is "“Title” stays in Apple Music."
+- B11. The empty library says "In Apple Music, tap Share on an album, and then tap Albums. To paste a link instead, tap Add Album."
+- B12. The paste directions end "In Apple Music, tap Share, and then tap Copy."
+- B13. A typed link that isn't Apple Music's gets "Enter a link to an album or song in Apple Music."
+- B14. A clipboard with no Apple Music link gets "Copy a link to an album or song in Apple Music, and then tap Paste."
+- B15. A link to the library gets "That’s a link to your Apple Music library. Share the album from its Apple Music page instead."
+- B16. The share sheet says "Added to Albums" and "Couldn’t Add to Albums", and "You can add only albums and songs."
+- B17. The share sheet says "Albums couldn’t reach Apple Music. The album’s details appear the next time you open Albums."
+- B18 and B19. The notice in the app says "This copy of Albums has no App Group, so it can’t add albums you share from Apple Music. Reinstall Albums with an app that supports App Groups, such as AltStore or SideStore. Pasted links still work." The share sheet says "This copy of Albums has no App Group, so it can’t add what you share. Reinstall Albums with an app that supports App Groups, such as AltStore or SideStore." The proposals said "Reinstall Albums with SideStore", which the owner corrected. The design library's interface-text rulebook has the correction under "Mistakes found", and a rule from it, "Ways to install".
+- B20. The share sheet says "Share an album or song from Apple Music."
+- B21. No version of the icon has a drawn shadow, and the dark icon's background is transparent. kaydenpmd/apps' `public/albums-icon.png` is the new light icon, listed as `?v=2` (kaydenpmd/apps `cadaedd`).
+- B22. The listing's colour is `#0088FF`, as Ammy's and the source's are.
+- B23. The listing's subtitle is "Save albums for later".
+- B24. The About box on GitHub has the description "Keeps a list of Apple Music albums to listen to later." and the website https://apps.kaydenpmd.net/app/albums.
+- B25. The app copies `albums.log` and `albums.log.old` into Documents each time it goes to the background, and the Files app shows them.
+- Q2. Ammy's README stays, so Albums has one in the same form, which names AltStore and SideStore both.
+- Q3. Merge `a1207f5` took `recheck-2026-12-06` into main, and build 33 went out as v1.0-b33.
+
+The icons need a look on the phone, because Apple doesn't document all of what iOS does with them.
