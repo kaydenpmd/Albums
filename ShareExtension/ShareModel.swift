@@ -3,7 +3,7 @@ import Observation
 import UIKit
 
 /// Saves whatever was shared, as quickly as it can, then closes the extension.
-/// With VoiceOver on, Done closes it instead.
+/// With VoiceOver on, the close button closes it instead.
 @MainActor
 @Observable
 final class ShareModel {
@@ -22,8 +22,8 @@ final class ShareModel {
     @ObservationIgnored var onFinish: () -> Void = {}
     @ObservationIgnored var onCancel: () -> Void = {}
     @ObservationIgnored private var finishTask: Task<Void, Never>?
-    /// Set once the extension has been told to close, by Cancel, Done or the
-    /// timer. Checked after every wait, so a lookup that finishes after Cancel
+    /// Set once the extension has been told to close, by Cancel, the close
+    /// button or the timer. Checked after every wait, so a lookup that finishes after Cancel
     /// doesn't save anything.
     @ObservationIgnored private var isFinished = false
 
@@ -37,7 +37,7 @@ final class ShareModel {
 
         guard AppGroup.isShared else {
             LogFile.write("[share] share extension has no app group; refusing to save into a library the app can't see")
-            phase = .failed("Albums can't reach its library from the share sheet, because this install has no App Group. Reinstall it with SideStore.")
+            phase = .failed("This copy of Albums has no App Group, so it can’t add what you share. Reinstall Albums with an app that supports App Groups, such as AltStore or SideStore.")
             return
         }
 
@@ -46,7 +46,7 @@ final class ShareModel {
         guard !isFinished else { return }
         guard let link = SharedItemReader.bestLink(in: urls) else {
             LogFile.write("[share] no Apple Music link among: \(urls.map(\.absoluteString).joined(separator: " "))")
-            phase = .failed("There's no Apple Music link in what was shared.")
+            phase = .failed("Share an album or song from Apple Music.")
             return
         }
 
@@ -91,7 +91,7 @@ final class ShareModel {
     }
 
     func done() {
-        close(with: onFinish, because: "Done pressed")
+        close(with: onFinish, because: "Close pressed")
     }
 
     func cancel() {
@@ -103,9 +103,9 @@ final class ShareModel {
     /// measured them, and iOS has no system value for them.
     private func finish(after delay: Duration) {
         // Closing on a timer would cut off VoiceOver's announcement of the
-        // result, so with VoiceOver on, only Done closes the sheet.
+        // result, so with VoiceOver on, only the close button closes the sheet.
         if UIAccessibility.isVoiceOverRunning {
-            LogFile.write("[share] VoiceOver is on, so only Done closes the sheet")
+            LogFile.write("[share] VoiceOver is on, so only the close button closes the sheet")
             return
         }
         finishTask?.cancel()
@@ -116,7 +116,7 @@ final class ShareModel {
         }
     }
 
-    /// Closes the extension once, by Cancel, Done or the timer, whichever
+    /// Closes the extension once, by Cancel, the close button or the timer, whichever
     /// comes first. The log line is on disk before the extension closes,
     /// because iOS can end the extension's process soon after.
     private func close(with handler: () -> Void, because reason: String) {

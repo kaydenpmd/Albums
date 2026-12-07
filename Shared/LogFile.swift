@@ -75,6 +75,29 @@ enum LogFile {
         }
     }
 
+    /// Copies albums.log and albums.log.old into the app's Documents folder,
+    /// which the Files app shows under On My iPhone, because nothing on the
+    /// phone can open the App Group container. The app calls this each time
+    /// it goes to the background, so the copy is as new as that.
+    static func copyToDocuments() {
+        queue.async {
+            try? file?.synchronize()
+            let manager = FileManager.default
+            for source in [url, oldURL] where manager.fileExists(atPath: source.path(percentEncoded: false)) {
+                let target = URL.documentsDirectory.appending(path: source.lastPathComponent)
+                do {
+                    if manager.fileExists(atPath: target.path(percentEncoded: false)) {
+                        try manager.removeItem(at: target)
+                    }
+                    try manager.copyItem(at: source, to: target)
+                    write("[app] copied \(source.lastPathComponent) to Documents")
+                } catch {
+                    write("[app] couldn't copy \(source.lastPathComponent) to Documents. \(error.localizedDescription)")
+                }
+            }
+        }
+    }
+
     /// The first line of every run says what is running. Its own stamp says when.
     private static let header: Void = {
         let info = Bundle.main.infoDictionary ?? [:]

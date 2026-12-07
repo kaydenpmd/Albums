@@ -17,7 +17,9 @@ struct AddAlbumView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("music.apple.com/…", text: $text)
+                    // The label is what VoiceOver calls the field, and the
+                    // prompt shows the format (HIG, Writing).
+                    TextField("Link", text: $text, prompt: Text("music.apple.com/…"))
                         .keyboardType(.URL)
                         .textContentType(.URL)
                         .textInputAutocapitalization(.never)
@@ -40,13 +42,15 @@ struct AddAlbumView: View {
                     .buttonBorderShape(.capsule)
                     .disabled(isLooking)
                 } footer: {
-                    Text("Paste a link to an album or song. In Apple Music, tap Share, then Copy.")
+                    Text("Paste a link to an album or song. In Apple Music, tap Share, and then tap Copy.")
                 }
 
                 if let problem {
                     Section {
+                        // Touch and hold offers Copy (HIG, Labels).
                         Label(problem, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
                     }
                 }
             }
@@ -99,7 +103,7 @@ struct AddAlbumView: View {
         // whether this paste was cancelled during it.
         guard !Task.isCancelled else { return }
         guard let link = SharedItemReader.bestLink(in: urls) else {
-            report("There's no Apple Music link on the clipboard.")
+            report("Copy a link to an album or song in Apple Music, and then tap Paste.")
             return
         }
         text = link.url.absoluteString
@@ -109,7 +113,7 @@ struct AddAlbumView: View {
     private func add() {
         guard !isLooking else { return }
         guard let link = SharedItemReader.bestLink(in: AppleMusicLink.urls(in: text)) else {
-            report("That isn't an Apple Music link.")
+            report("Enter a link to an album or song in Apple Music.")
             return
         }
         problem = nil

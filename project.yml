@@ -51,6 +51,11 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        # A copy of the log, Documents/albums.log (LogFile.copyToDocuments),
+        # appears in the Files app under On My iPhone. The Files app needs
+        # both keys.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         # Read by Shared/AppGroup.swift as the name to start from.
         AppGroupIdentifier: group.com.local.albums
         UISupportedInterfaceOrientations:

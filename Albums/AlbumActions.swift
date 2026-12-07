@@ -83,7 +83,7 @@ private struct ConfirmDeletion: ViewModifier {
                 try? withAnimation { try store.delete(album) }
             }
         } message: { album in
-            Text("\u{201C}\(album.displayTitle)\u{201D} will be removed from Albums. It stays in Apple Music.")
+            Text("\u{201C}\(album.displayTitle)\u{201D} stays in Apple Music.")
         }
     }
 }

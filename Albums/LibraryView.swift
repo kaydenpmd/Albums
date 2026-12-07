@@ -143,7 +143,7 @@ struct LibraryView: View {
             ContentUnavailableView {
                 Label("No Albums Yet", systemImage: "square.stack")
             } description: {
-                Text("In Apple Music, tap Share on an album and choose Albums. Or paste a link here.")
+                Text("In Apple Music, tap Share on an album, and then tap Albums. To paste a link instead, tap Add Album.")
             } actions: {
                 Button("Add Album") { isAddingAlbum = true }
                     .buttonStyle(.borderedProminent)
@@ -162,7 +162,7 @@ struct LibraryView: View {
 private struct SharingUnavailableNotice: View {
     var body: some View {
         Label {
-            Text("Albums shared from Apple Music can't reach this library, because this install has no App Group. Reinstall the app with SideStore to fix it. Pasted links still work.")
+            Text("This copy of Albums has no App Group, so it can’t add albums you share from Apple Music. Reinstall Albums with an app that supports App Groups, such as AltStore or SideStore. Pasted links still work.")
         } icon: {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(.yellow)

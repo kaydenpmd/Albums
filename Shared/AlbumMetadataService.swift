@@ -20,15 +20,15 @@ struct AlbumMetadataService: Sendable {
         var errorDescription: String? {
             switch self {
             case .unsupportedLink(let kind) where kind == "library":
-                return "That's a link to your own library. Share the album from its Apple Music page instead."
+                return "That’s a link to your Apple Music library. Share the album from its Apple Music page instead."
             case .unsupportedLink:
-                return "Only albums and songs can be saved."
+                return "You can add only albums and songs."
             case .notInCatalog:
-                return "Apple Music doesn't have that album."
+                return "Apple Music doesn’t have that album."
             case .offline:
-                return "You're offline."
+                return "You’re offline."
             case .failed(let why):
-                return "Couldn't reach Apple Music (\(why))."
+                return "Couldn’t reach Apple Music (\(why))."
             }
         }
 
