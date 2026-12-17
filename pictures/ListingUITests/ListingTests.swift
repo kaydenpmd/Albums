@@ -4,10 +4,10 @@ import XCTest
 ///
 /// listing-pictures.yml installs Albums as a release is built. It passes in LISTING_ALBUMS, the catalog IDs of the albums to show, most-played first, which Albums shows in a library of its own (Albums/DemoLibrary.swift), and LISTING_OUT, the folder for the pictures, each picture's accessibility tree and a log of every step. On an iPad it also passes LISTING_CLOCK, for the date in the status bar (withDemoClock).
 ///
-/// Ammy's pictures/ListingUITests/ListingTests.swift has the same log, capture, withDemoClock and testFullScreenApps. A fix to one of them goes to both.
+/// Ammy's pictures/ListingUITests/ListingTests.swift has the same log, capture, withDemoClock and testFullScreenApps, and Nuzzle's the same log and capture. A fix to one of them goes to all three.
 final class ListingTests: XCTestCase {
     private let environment = ProcessInfo.processInfo.environment
-    private var outDir: URL { URL(fileURLWithPath: environment["LISTING_OUT"] ?? NSTemporaryDirectory()) }
+    private var outDir: URL { environment["LISTING_OUT"].map { URL(filePath: $0) } ?? .temporaryDirectory }
 
     private static let albums = "com.local.albums"
 
@@ -18,8 +18,8 @@ final class ListingTests: XCTestCase {
     /// Adds a line to log.txt, which every try and every test of the run adds to.
     private func log(_ line: String) {
         print("[listing] \(line)")
-        let text = String(format: "%.3f ", Date().timeIntervalSince1970) + line + "\n"
-        let url = outDir.appendingPathComponent("log.txt")
+        let text = Date.now.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)) + " " + line + "\n"
+        let url = outDir.appending(path: "log.txt")
         if let handle = try? FileHandle(forWritingTo: url) {
             _ = try? handle.seekToEnd()
             try? handle.write(contentsOf: Data(text.utf8))
@@ -33,8 +33,8 @@ final class ListingTests: XCTestCase {
     @MainActor
     private func capture(_ app: XCUIApplication, _ name: String) {
         let data = XCUIScreen.main.screenshot().pngRepresentation
-        try? data.write(to: outDir.appendingPathComponent(name + ".png"))
-        try? app.debugDescription.write(to: outDir.appendingPathComponent(name + "__tree.txt"), atomically: true, encoding: .utf8)
+        try? data.write(to: outDir.appending(path: name + ".png"))
+        try? app.debugDescription.write(to: outDir.appending(path: name + "__tree.txt"), atomically: true, encoding: .utf8)
         log("picture \(name)")
     }
 
@@ -43,7 +43,7 @@ final class ListingTests: XCTestCase {
     private func withDemoClock(_ body: () -> Void) {
         guard environment["LISTING_CLOCK"] != nil else { return body() }
         let files = FileManager.default
-        let file = { (name: String) in self.outDir.appendingPathComponent(name).path }
+        let file = { (name: String) in self.outDir.appending(path: name).path }
         files.createFile(atPath: file("clock-ready"), contents: nil)
         let start = ProcessInfo.processInfo.systemUptime
         while !files.fileExists(atPath: file("clock-set")), ProcessInfo.processInfo.systemUptime - start < 30 {
@@ -129,7 +129,7 @@ final class ListingTests: XCTestCase {
         log("launched with \(ids.split(separator: ",").count) albums")
 
         // Albums looks up each album's details in turn, and each cell on screen then downloads its cover. Apple's iTunes Search API documentation allows about 20 requests a minute, so on a large iPad some albums on screen may still be waiting after Albums has asked about every album once. Albums asks again about the ones still waiting each time it becomes active, so while one on screen waits, the test goes to the Home Screen and back every 90 s.
-        let start = Date()
+        let start = Date.now
         var lastAsked = start
         var reported = ""
         while true {
@@ -144,19 +144,19 @@ final class ListingTests: XCTestCase {
             if !cells.isEmpty, covers == cells.count {
                 break
             }
-            let elapsed = Date().timeIntervalSince(start)
+            let elapsed = Date.now.timeIntervalSince(start)
             if (cells.isEmpty && elapsed > 90) || elapsed > 480 {
                 capture(app, "unfinished")
                 XCTFail("Albums didn't show a cover for every album on screen in \(Int(elapsed)) s: \(state)")
                 return
             }
-            if waiting > 0, Date().timeIntervalSince(lastAsked) > 90 {
+            if waiting > 0, Date.now.timeIntervalSince(lastAsked) > 90 {
                 log("to the Home Screen and back, so Albums asks again about the albums still waiting")
                 XCUIDevice.shared.press(.home)
                 Thread.sleep(forTimeInterval: 2)
                 app.activate()
                 _ = app.wait(for: .runningForeground, timeout: 20)
-                lastAsked = Date()
+                lastAsked = Date.now
             }
             Thread.sleep(forTimeInterval: 2)
         }

@@ -124,3 +124,5 @@ The recheck against the rules that changed after Dec 6, 2026:
 - Flags instead of values, Dec 7, 2026. Its hex colors for a web page don't apply.
 - App screenshots stay current, Dec 17, 2026. Albums' page had no pictures, and the README and the listing in AltStore and SideStore show none. The pictures this workflow takes are its first.
 - Versions are dates, Dec 17, 2026. Done by this change.
+
+**The release candidate.** The release of 2026.12.17-dev (654094b), run 50088318261, was built with Xcode 27.3 (27C47) from `/Applications/Xcode_27.3_Release_Candidate.app`, although `select-xcode.sh` was meant never to choose a release candidate. On the xcode-27 runner, names such as `Xcode_27.3.app` are links to that folder, and the script read only the names. Since then it judges each candidate by the name of the folder it leads to, and logs the folder it chose, in all four copies (Ammy's HISTORY.md, Dec 17, 2026, "The release candidate"). A change to the script releases Albums, so the push that brought it here was marked `[skip ci]`, and Albums' next release is the first built with it.

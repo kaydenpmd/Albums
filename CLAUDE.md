@@ -4,7 +4,7 @@ Albums keeps a list of Apple Music albums to listen to later, in a grid styled l
 
 The owner's ask (Oct 24, 2026): "I basically just want it to just be a fancy list of album links but it looks like it came out of the apple music app. Like one of its two-column library pages", and "my main idea for a use case is saving things to listen to later".
 
-The owner works on Windows with no Mac. As in Ammy (`C:\Users\links\Repos\Ammy`), the project is an XcodeGen `project.yml`, CI builds it on an `xcode-27` runner with that runner's newest Xcode 27 release (`.github/select-xcode.sh`, which Ammy and Issun have copies of), and AltStore, SideStore or another way to sideload installs the `.ipa`. Text that tells people how to install Albums names AltStore too, and never SideStore alone, as the owner asked on Dec 7, 2026: "altstore and other sideloading methods exist too. in fact most people are probably using altstore currently". The owner installs with SideStore. The PC can't build the app, so CI is the first to compile each change.
+The owner works on Windows with no Mac. As in Ammy (`C:\Users\links\Repos\Ammy`), the project is an XcodeGen `project.yml`, CI builds it on an `xcode-27` runner with that runner's newest Xcode 27 release (`.github/select-xcode.sh`, which Ammy, Issun and Nuzzle have copies of), and AltStore, SideStore or another way to sideload installs the `.ipa`. Text that tells people how to install Albums names AltStore too, and never SideStore alone, as the owner asked on Dec 7, 2026: "altstore and other sideloading methods exist too. in fact most people are probably using altstore currently". The owner installs with SideStore. The PC can't build the app, so CI is the first to compile each change.
 
 ## Decisions
 
@@ -51,7 +51,7 @@ Since Dec 17, 2026, Albums' page on the site shows pictures of the library with 
 - `DemoLibrary.swift` puts them on screen. Started with `-demoAlbumIDs <catalog IDs>`, Albums shows those albums from a library file of its own in the temporary folder, each waiting for its details, and looks them up as it does an album saved offline. The notice about a missing App Group stays out, because CI's simulator build has no signature. Without the argument, none of it runs.
 - The test takes the picture once every album on screen shows its cover. A cell's accessibility identifier says which state it's in (`AlbumGridButton`), and VoiceOver doesn't read it. Apple's lookups allow about 20 a minute, so while an album on screen waits for its details, the test goes to the Home Screen and back every 90 s, and Albums asks again.
 - An iPad's status bar shows "Wed Apr 1", the date Apple stages, from the runner's clock, which `pictures/demo_clock.sh` moves for the moment the picture is taken.
-- `pictures/` and `listing-pictures.yml` are copies of Ammy's, without Ammy's receiver. A fix to one goes to both.
+- `pictures/` and `listing-pictures.yml` are copies of Ammy's, without Ammy's receiver. A fix to one goes to both. Nuzzle's have the same `status_bar.sh` and the same log and capture in the UI test, so a fix to those goes to all three.
 
 ## The App Group under SideStore
 
