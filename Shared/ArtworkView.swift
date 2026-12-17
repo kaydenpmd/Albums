@@ -2,11 +2,11 @@ import SwiftUI
 
 /// Album artwork in a square, with Apple Music's rounded corners and
 /// music-note placeholder. A cover that isn't square is fitted, not
-/// cropped, and centred, with its own rounded corners and nothing behind
+/// cropped, and centered, with its own rounded corners and nothing behind
 /// it, as Ammy draws covers. Albums never alters artwork (CLAUDE.md).
 ///
 /// A loaded cover has the owner's hairline for every picture: one device
-/// pixel in the system separator colour, as in Ammy and the iOS page kit,
+/// pixel in the system separator color, as in Ammy and the iOS page kit,
 /// so a white cover stays distinct from a white page. Music draws at most
 /// a barely darker 1 px edge, as the design library's Music notes record.
 /// The placeholder isn't a picture, so it has none.
@@ -15,6 +15,8 @@ struct ArtworkView: View {
     /// Pixel size to decode at; pick roughly the displayed size × screen scale.
     var pixelSize: Int = 600
     var cornerRadius: CGFloat = 7
+    /// Told whether the cover shows, when the view appears and each time that changes. The grid passes it only for the listing's pictures, for its cells' accessibility identifiers (AlbumGridButton). SwiftUI can't compare two closures, so a closure passed every time would make it run this view's body each time the grid's runs.
+    var coverShown: ((Bool) -> Void)? = nil
 
     @Environment(\.displayScale) private var displayScale
     @State private var loadedImage: UIImage?
@@ -53,6 +55,9 @@ struct ArtworkView: View {
                 if let image = await ArtworkLoader.shared.image(for: album, pixelSize: pixelSize) {
                     loadedImage = image
                 }
+            }
+            .onChange(of: image != nil, initial: true) { _, shown in
+                coverShown?(shown)
             }
             .accessibilityHidden(true)
     }

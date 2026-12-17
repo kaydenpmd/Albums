@@ -6,13 +6,13 @@ name: Publish to Kayden's Source
 # kaydenpmd/apps repository, which Cloudflare Pages serves at apps.kaydenpmd.net.
 #
 # Writing there takes the SOURCE_DEPLOY_KEY secret: an SSH deploy key that can
-# push to kaydenpmd/apps and nothing else, created 6 Dec 2026. If it is ever
+# push to kaydenpmd/apps and nothing else, created Dec 6, 2026. If it is ever
 # removed or rotated, the Release still publishes and only the "Add to the
 # source" step fails.
 #
-# MARKETING_VERSION in project.yml is the only version number a human sets.
-# Leave it alone and every push publishes another build of the same version;
-# the source keeps only the newest build of each version.
+# No human sets a version. build-ipa.yml makes it from the date of the commit it builds, with the dev label, such as 2026.12.17-dev, since Dec 17, 2026. There's no build number. A day's first release is a new version, and each later one that day is another build of it, told apart by its commit alone. build_source.py keeps only an app's newest build in source.json, and the GitHub Release of every build before it stays. A day's builds have the same version in the source, so AltStore and SideStore don't offer a day's later builds to someone who has that day's first.
+#
+# The release's tag, v<version>-<commit>, such as v2026.12.17-dev-a1b2c3d, is there so GitHub has somewhere to attach the .ipa. Nothing reads it back. The version and the commit come from the build job (build-ipa.yml).
 
 on:
   push:
@@ -22,6 +22,9 @@ on:
       - "**.md"
       - "scripts/**"
       - "source.config.json"
+      # The listing pictures' test and workflow.
+      - "pictures/**"
+      - ".github/workflows/listing-pictures.yml"
   # To publish by hand, for example after editing source.config.json, which
   # paths-ignore keeps from releasing on its own.
   workflow_dispatch:
@@ -53,13 +56,13 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      # GitHub Releases need a tag; nothing reads it back.
+      # GitHub Releases need a tag; nothing reads it back. It's the version and the commit the build job worked out.
       - name: Work out the release tag
         id: tag
         run: |
-          echo "tag=v${{ needs.build.outputs.marketing }}-b${{ needs.build.outputs.build }}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${{ needs.build.outputs.marketing }}-${{ needs.build.outputs.commit }}" >> "$GITHUB_OUTPUT"
 
       # The "-release" artifact, not the plain one. See the comment beside both
       # uploads in build-ipa.yml.
@@ -95,7 +98,7 @@ jobs:
             | grep -viE '^(Co-Authored-By|Claude-Session|Signed-off-by): ' \
             > changelog.txt || true
           if ! grep -q '[^[:space:]]' changelog.txt; then
-            echo "Version ${{ needs.build.outputs.marketing }} (build ${{ needs.build.outputs.build }})" > changelog.txt
+            echo "Version ${{ needs.build.outputs.marketing }}" > changelog.txt
           fi
           echo "--- changelog ---"
           cat changelog.txt
@@ -103,16 +106,17 @@ jobs:
       # The Release hosts the .ipa, so it has to exist before the source points
       # at it. An entry whose downloadURL 404s is worse than none.
       - name: Create the GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
-          name: ${{ steps.tag.outputs.tag }}
+          # The version alone, with no build number, as people see it.
+          name: Albums ${{ needs.build.outputs.marketing }}
           body_path: changelog.txt
           files: ${{ steps.ipa.outputs.path }}
           fail_on_unmatched_files: true
 
       - name: Check out the source's repository, kaydenpmd/apps
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: kaydenpmd/apps
           ref: main
@@ -147,7 +151,6 @@ jobs:
               --source public/source.json \
               --ipa "$GITHUB_WORKSPACE/${{ steps.ipa.outputs.path }}" \
               --version "${{ needs.build.outputs.marketing }}" \
-              --build-version "${{ needs.build.outputs.build }}" \
               --download-url "$DOWNLOAD_URL" \
               --changelog-file "$GITHUB_WORKSPACE/changelog.txt"
 
@@ -156,7 +159,7 @@ jobs:
               echo "source.json unchanged; nothing to push."
               exit 0
             fi
-            git commit -q -m "source: publish Albums ${{ needs.build.outputs.marketing }} (build ${{ needs.build.outputs.build }})"
+            git commit -q -m "source: publish Albums ${{ needs.build.outputs.marketing }} (${{ needs.build.outputs.commit }})"
             # Cloudflare Pages redeploys in a minute or two.
             if git push -q origin HEAD:main; then
               echo "Pushed to kaydenpmd/apps on attempt $ATTEMPT."

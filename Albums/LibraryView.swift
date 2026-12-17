@@ -32,7 +32,7 @@ struct LibraryView: View {
         let albums = visibleAlbums
         NavigationStack {
             ScrollView {
-                if !AppGroup.isShared {
+                if showsSharingNotice {
                     SharingUnavailableNotice()
                         .padding(.horizontal, 20)
                         .padding(.bottom, 12)
@@ -83,10 +83,15 @@ struct LibraryView: View {
             "Shown = \(albums.count)",
             "Sort = \(sort.label)",
             "Search = \(searchText)",
-            "App Group notice = \(AppGroup.isShared ? "False" : "True")",
+            "App Group notice = \(showsSharingNotice ? "True" : "False")",
             "Add Album = \(isAddingAlbum ? "True" : "False")",
             "Delete question = \(albumPendingDeletion?.logName ?? "")",
         ]
+    }
+
+    /// The notice shows when this install has no App Group, except in the listing's pictures (DemoLibrary.isOn).
+    private var showsSharingNotice: Bool {
+        !AppGroup.isShared && !DemoLibrary.isOn
     }
 
     /// Opens the album's link, which iOS hands to Apple Music.
@@ -181,10 +186,12 @@ struct AlbumGridCell: View {
     static let artworkPixelSize = 600
 
     let album: Album
+    /// Told whether the cover shows, for the listing's pictures only (ArtworkView).
+    var coverShown: ((Bool) -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ArtworkView(album: album, pixelSize: Self.artworkPixelSize, cornerRadius: 7)
+            ArtworkView(album: album, pixelSize: Self.artworkPixelSize, cornerRadius: 7, coverShown: coverShown)
 
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 3) {

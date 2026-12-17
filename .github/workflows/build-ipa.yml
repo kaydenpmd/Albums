@@ -12,44 +12,50 @@ on:
         description: "Artifact name, which is also the .ipa filename minus the extension."
         value: ${{ jobs.build.outputs.name }}
       marketing:
-        description: "MARKETING_VERSION as read out of project.yml."
+        description: "The version, the commit's date with the dev label, such as 2026.12.17-dev."
         value: ${{ jobs.build.outputs.marketing }}
-      build:
-        description: "CURRENT_PROJECT_VERSION, i.e. the commit count (git rev-list --count HEAD)."
-        value: ${{ jobs.build.outputs.build }}
+      commit:
+        description: "The short SHA of the commit built, which tells two builds of one day apart."
+        value: ${{ jobs.build.outputs.commit }}
 
 jobs:
   build:
-    runs-on: macos-26
+    # Xcode 27 since Dec 17, 2026, the day the owner asked for it for Ammy ("can we use xcode 27?"), so that iPhone Duo shows the app on its whole display. iPhone Duo shows an app built with Xcode 26 in only part of its screen.
+    runs-on: xcode-27
 
     outputs:
       name: ${{ steps.ver.outputs.name }}
       marketing: ${{ steps.ver.outputs.marketing }}
-      build: ${{ steps.ver.outputs.build }}
+      commit: ${{ steps.ver.outputs.commit }}
 
     steps:
-      # fetch-depth: 0 is required. The default checkout is shallow, and the
-      # build number below is a commit count. Against a shallow clone that
-      # counts 1, and every build would be build 1.
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - uses: actions/checkout@v7
 
-      # Build identity comes from CI, not from anyone remembering to bump a
-      # number. MARKETING_VERSION stays the single human-set value in
-      # project.yml and is read back out here so the two can't differ.
+      # Build identity comes from CI, not from anyone remembering to bump a number. Since Dec 17, 2026, the version is the date of the commit being built, in its committer's time zone, with the dev label every one of the owner's apps carries, such as 2026.12.17-dev: "change all my versioning to yyyy.mm.dd with a dev label on all my apps. no build number, at least not right there in the version number". Later that day the owner took the build number out altogether: "take the build number OUT". Two builds of one day share the version, and the short SHA tells them apart and ties an installed build back to its commit. The bundle version, which takes only numbers, is the date alone, such as 2026.12.17. Nothing counts commits, so the checkout above is shallow.
       - name: Work out the version
         id: ver
         run: |
           set -euo pipefail
-          MARKETING=$(sed -nE 's/.*MARKETING_VERSION: *"?([^"]+)"?.*/\1/p' project.yml | head -1)
+          # The dev label is the part of project.yml's MARKETING_VERSION after 0.0.0, such as -dev in 0.0.0-dev, the one place it's set. Any other value stops the build, so a label lost to a change of quotes can't release a version without it.
+          VALUE=$(grep -m1 -E '^ *MARKETING_VERSION:' project.yml | sed -E 's/^ *MARKETING_VERSION: *//; s/ *#.*$//' | tr -d "\"'")
+          if ! [[ "$VALUE" =~ ^0\.0\.0(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::project.yml's MARKETING_VERSION is \"${VALUE}\", where 0.0.0 with an optional label, such as 0.0.0-dev, belongs."
+            exit 1
+          fi
+          LABEL=${VALUE#0.0.0}
+          DATE=$(git log -1 --format=%cd --date=format:%Y.%m.%d HEAD)
+          MARKETING="${DATE}${LABEL}"
           SHA=$(git rev-parse --short HEAD)
-          BUILD=$(git rev-list --count HEAD)
-          NAME="Albums-${MARKETING}-b${BUILD}-${SHA}"
+          NAME="Albums-${MARKETING}-${SHA}"
           echo "marketing=${MARKETING}" >> "$GITHUB_OUTPUT"
-          echo "build=${BUILD}" >> "$GITHUB_OUTPUT"
+          echo "bundle=${DATE}" >> "$GITHUB_OUTPUT"
+          echo "commit=${SHA}" >> "$GITHUB_OUTPUT"
           echo "name=${NAME}" >> "$GITHUB_OUTPUT"
           echo "Building ${NAME}"
+
+      # The runner's newest Xcode 27 release, never a beta or a release candidate.
+      - name: Select Xcode
+        run: bash .github/select-xcode.sh 27
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -68,7 +74,8 @@ jobs:
             -sdk iphoneos \
             -derivedDataPath build \
             MARKETING_VERSION=${{ steps.ver.outputs.marketing }} \
-            CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.build }} \
+            CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.bundle }} \
+            GIT_COMMIT=${{ steps.ver.outputs.commit }} \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
@@ -140,7 +147,8 @@ jobs:
             -sdk iphonesimulator \
             -derivedDataPath build-sim \
             MARKETING_VERSION=${{ steps.ver.outputs.marketing }} \
-            CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.build }} \
+            CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.bundle }} \
+            GIT_COMMIT=${{ steps.ver.outputs.commit }} \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \

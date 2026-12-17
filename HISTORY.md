@@ -91,3 +91,36 @@ What changed, by code:
 - Q3. Merge `a1207f5` took `recheck-2026-12-06` into main, and build 33 went out as v1.0-b33.
 
 The icons need a look on the phone, because Apple doesn't document all of what iOS does with them.
+
+## Dec 17, 2026: the date for a version, Xcode 27 and the listing's pictures
+
+On Dec 17, 2026, the owner asked for every app's version to be the date of its commit with a dev label: "change all my versioning to yyyy.mm.dd with a dev label on all my apps. no build number, at least not right there in the version number", and later that day, "take the build number OUT". `build-ipa.yml` now makes Albums' version from the commit's date and the label in `project.yml`, such as 2026.12.17-dev, and the bundle version is the date alone. The release's tag and the IPA's name carry the short commit, as in `v2026.12.17-dev-a1b2c3d`. So does the log's first line, from Info.plist's `GitCommit`, which `project.yml` fills from the `GIT_COMMIT` build setting, `local` outside CI. `publish-source.yml` no longer passes a build number to `build_source.py`. Builds before this one read `1.0 (<build number>)`, the last of them build 33.
+
+The same day the owner asked for Xcode 27 for Ammy ("can we use xcode 27?"), so that iPhone Duo shows the app on its whole display, and Albums took it too. `build-ipa.yml` runs on the `xcode-27` runner and picks that runner's newest Xcode 27 release with `.github/select-xcode.sh`, a copy of Ammy's, which never picks a beta or a release candidate.
+
+The owner also asked for pictures of Albums on its page on the site, "with albums that i listen to". The albums are the 42 whose songs played most in Issun's log on the PC, ranked by plays. iTunes Search found each one's catalog ID and leaves explicit editions out, so iTunes Lookup then swapped in the explicit edition wherever the catalog has a clean and an explicit one, 8 of the 42. The scripts are in `local/listing-albums/`, which isn't committed. `listing-pictures.yml` takes one picture for each App Store screenshot class with a device on iOS 26 or iPadOS 26, as Ammy's does, and `pictures/` holds its test, a copy of Ammy's without the receiver. iPhone Duo isn't among them, because simctl has no command that unfolds it (Ammy's run 50004899878).
+
+`DemoLibrary.swift` shows the albums. Started with `-demoAlbumIDs`, Albums reads a library file of its own in the temporary folder, with each album waiting for its details, and looks them up as it does an album saved offline. The library screen leaves out its notice about a missing App Group, because CI's simulator build has no signature. Each grid cell's accessibility identifier says whether its album waits for details, has them, or shows its cover, and the test takes its picture once every cell on screen shows its cover.
+
+/simplify's four angles, SwiftUI Pro and Swift Concurrency Pro went over the change before it was committed. Fixed from what they found:
+- An ID that isn't a number made a cell that waited for good, because `AppleMusicLink` reads such an address as a link of a kind it doesn't support instead of failing. `DemoLibrary` checks the link's target too, and logs the ID.
+- The grid gave every cell a closure for the cover state. SwiftUI can't compare closures, so every phone ran each cell's body again on each keystroke in search. The closure is passed only for the pictures.
+- The test read a waiting album from its "Fetching Details" text, which a recheck of the interface text may reword. It reads the identifier "album waiting" instead.
+- `AlbumsApp` worked out for itself whether the demo was on. `DemoLibrary.makeFile()` does that, and returns nil without the argument.
+- The test's FileHandle calls were soft-deprecated ones that raise exceptions Swift can't catch. They're the throwing calls now, in Ammy's copy too.
+- A comment in `publish-source.yml` repeated `build-ipa.yml`'s.
+
+Left, with the reasons:
+- Signing the simulator build ad hoc, so that the simulator has the App Group and the screen needs no exception for the pictures. It changes the build Appetize gets too, and no run has shown that the simulator then makes the group.
+- Booting the simulator while the test builds, and a build without the IPA for the pictures. Each saves a minute or two of a rare run, and each changes Ammy's copy and its release workflow too.
+- `${BASH_REMATCH[1]}` in place of `${VALUE#0.0.0}` in the version step. Ammy's step is the same, and changing it would release Ammy for nothing people see.
+
+The recheck against the rules that changed after Dec 6, 2026:
+- American dates, Dec 7, 2026. `convert_dates.py --write` from Kayden's PC changed 54 dates in CLAUDE.md, and the comment in `publish-source.yml` that this change rewrote reads "Dec 6, 2026". The quoted heading "6 Dec 2026: the recheck against the current rules" stays, so it can still be found. Left: `build-ipa.yml`'s "18 Sept 2026" and `AlbumGridItem.swift`'s "1 Nov 2026", in comments beside code this change didn't touch.
+- American spelling, Dec 11, 2026. CLAUDE.md's "colour", "centred", "grey" and "cancelled" changed, and so did the "cancelled" of two log lines, in `AlbumMetadataService.swift` and `AlbumStore.swift`, and the comments beside this change in `project.yml` and `ArtworkView.swift`. Left: the comments beside code this change didn't touch, in `AddAlbumView.swift`, `AlbumMetadataService.swift`, `AlbumStore.swift`, `ShareModel.swift`, `ShareView.swift` and `ShareViewController.swift`.
+- Interface text, Dec 16, 2026. The rulebook's section on Google's rules for Android apps and its bullet on the owner's text brought to another platform don't apply to an app on iOS alone, and its mistake about Ammy's footer adds no rule. This change adds no text people see.
+- The review skills, Dec 17, 2026. The rule's change adds Microsoft's analyzer for WinUI apps, which doesn't apply. SwiftUI Pro and Swift Concurrency Pro went over this change's Swift, above.
+- Follow existing design standards, Dec 16, 2026. Albums is on iOS alone, and its screens use SwiftUI's own navigation and sheets, with UIKit's context menu where SwiftUI's can't act on a tap on the card, each modeled on Music. The look audit is still to come.
+- Flags instead of values, Dec 7, 2026. Its hex colors for a web page don't apply.
+- App screenshots stay current, Dec 17, 2026. Albums' page had no pictures, and the README and the listing in AltStore and SideStore show none. The pictures this workflow takes are its first.
+- Versions are dates, Dec 17, 2026. Done by this change.

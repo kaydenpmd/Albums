@@ -96,7 +96,7 @@ final class AlbumStore {
             do {
                 fetched = try await service.fetchAlbum(for: link)
             } catch is CancellationError {
-                LogFile.write("[library] stopped looking up albums waiting for details, because the lookup was cancelled")
+                LogFile.write("[library] stopped looking up albums waiting for details, because the lookup was canceled")
                 return
             } catch {
                 // It waits for the next activation or refresh.

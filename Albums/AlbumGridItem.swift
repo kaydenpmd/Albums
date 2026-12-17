@@ -192,18 +192,32 @@ struct AlbumGridButton: View {
     let open: () -> Void
     let share: () -> Void
     let delete: () -> Void
+    /// Whether the cell shows the album's cover, which only the listing's pictures track (DemoLibrary.isOn).
+    @State private var showsCover = false
 
     var body: some View {
         Button(action: open) {
-            AlbumGridCell(album: album)
+            AlbumGridCell(album: album, coverShown: DemoLibrary.isOn ? { showsCover = $0 } : nil)
         }
         .buttonStyle(.plain)
         .accessibilityHint("Opens in Apple Music")
+        .accessibilityIdentifier(identifier)
         .accessibilityAction(named: Text("Copy Link")) {
             UIPasteboard.general.url = album.url
             LogFile.write("[screen] Copy Link by VoiceOver for \(album.logName)")
         }
         .accessibilityAction(named: Text("Share"), share)
         .accessibilityAction(named: Text("Delete from Library"), delete)
+    }
+
+    /// "album waiting" while the album waits for its details, then "album", and "album with cover" once its cover shows in the listing's pictures. Their UI test waits for every cover on screen before it takes a picture (pictures/ListingUITests/ListingTests.swift). VoiceOver doesn't read an identifier.
+    private var identifier: String {
+        if showsCover {
+            "album with cover"
+        } else if album.isPending {
+            "album waiting"
+        } else {
+            "album"
+        }
     }
 }

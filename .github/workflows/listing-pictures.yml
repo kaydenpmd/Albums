@@ -1,0 +1,241 @@
+name: Listing pictures
+
+# Albums' pictures for its listing on apps.kaydenpmd.net: the library while it shows the albums the owner plays most, one picture for each of the App Store's screenshot classes that a device running iOS 26 or iPadOS 26, Albums' minimum, belongs to, in dark mode, with the status bar at Apple's own 9:41 (pictures/status_bar.sh). An iPad's status bar shows the date too, and it shows the date Apple stages, Wednesday, April 1, 2026, from the runner's clock, which moves there for the moment the picture is taken (pictures/demo_clock.sh). Albums is built as a release is built (build-ipa.yml). The albums come from Apple's catalog as the run goes, in a library of their own (Albums/DemoLibrary.swift), and the test waits until every album on screen shows its cover (pictures/ListingUITests/ListingTests.swift). Run it on main after a release that changes what Albums shows, and copy the pictures to the site in kaydenpmd/apps (its scripts/screenshots.py). A job with no picture fails, and gh run rerun --failed runs only that class again, on a fresh runner. It releases nothing.
+#
+# A copy of Ammy's listing-pictures.yml, without Ammy's receiver.
+
+on:
+  workflow_dispatch:
+
+# A newer run replaces one still going on the same branch.
+concurrency:
+  group: listing-pictures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/build-ipa.yml
+
+  photograph:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        # One for each display class in App Store Connect's screenshot specifications (developer.apple.com/help/app-store-connect/reference/screenshot-specifications, read Dec 16, 2026) that has a device running iOS 26 or iPadOS 26. The tag is the class, as Apple names it, and size is one of the sizes Apple takes for it. pattern finds the newest device of the class that the runner's iOS os can make. The iPhone with Home Button (large display), the 4-inch, the 3.5-inch and the iPad 12.9-inch classes have no device that runs iOS 26. iPhone Duo is left out, because a run can't unfold it. Its simulator starts folded, simctl has no command that unfolds it (Ammy's run 50004899878), and SwiftUI Pro's resizability.md says folding in the simulator takes Simulator's Device Hub, by hand.
+        include:
+          - tag: iphone-dynamic-island-large
+            pattern: 'iPhone \d+ Pro Max'
+            os: "27"
+            size: 1320x2868
+          - tag: iphone-face-id-large
+            pattern: 'iPhone 14 Plus'
+            os: "27"
+            size: 1284x2778
+          # The one iPhone class App Store Connect requires.
+          - tag: iphone-dynamic-island-medium
+            pattern: 'iPhone \d+ Pro'
+            os: "27"
+            size: 1206x2622
+          - tag: iphone-face-id-medium
+            pattern: 'iPhone \d+e'
+            os: "27"
+            size: 1170x2532
+          - tag: iphone-home-button-medium
+            pattern: 'iPhone SE \(3rd generation\)'
+            os: "27"
+            size: 750x1334
+          - tag: ipad-13
+            pattern: 'iPad Pro 13-inch.*'
+            os: "27"
+            size: 2064x2752
+          - tag: ipad-11
+            pattern: 'iPad Pro 11-inch.*'
+            os: "27"
+            size: 1668x2420
+          # The 10.5-inch and 9.7-inch classes' last iPads stop at iPadOS 26. The xcode-27 runner has no Xcode 26 and no iOS 26 runtime, so these two run on macos-26, with its Xcode 26 and iOS 26 simulators. Albums itself is built with Xcode 27 there too (build-ipa.yml), as it is for any iPad on iPadOS 26.
+          - tag: ipad-10.5
+            pattern: 'iPad Air \(3rd generation\)'
+            os: "26"
+            size: 1668x2224
+          - tag: ipad-9.7
+            pattern: 'iPad mini \(5th generation\)'
+            os: "26"
+            size: 1536x2048
+    runs-on: ${{ matrix.os == '26' && 'macos-26' || 'xcode-27' }}
+    timeout-minutes: 45
+    env:
+      # The albums the owner plays most, most-played first, as ranked by plays on Dec 17, 2026, which Albums shows in this order (Albums/DemoLibrary.swift). Where Apple has a clean and an explicit edition, this is the explicit one, because iTunes Search, which found them, leaves explicit editions out. There are as many as the largest screen here shows, and a row more. Albums' grid (Albums/LibraryView.swift) fits columns at least 150 pt wide, 12 pt apart, between 20 pt margins, with rows 16 pt apart. On the iPad Pro 13-inch, 1032 by 1376 pt, that's 6 columns 155 pt wide, and a row takes about 212 pt: the square cover, 5 pt, and two lines of footnote text, 18 pt each. The grid starts at least 142 pt down, under the status bar and the navigation bar, 32 and 54 pt on iPadOS 27.2, the large title, 52 pt on iOS, and the grid's own 4 pt. So 6 rows start on screen, 36 albums, and a row more, in case a measurement here is off, makes 42.
+      ALBUMS: "6766353206,1871258329,1753900450,1710637196,6820626270,1793499562,6769568449,6778183551,6785932395,1840171745,6809309044,6813344608,1889992111,1594430395,1635469682,1651945753,1440881047,577740831,1806614239,1750576829,1852344560,1540691197,261199230,1418213110,1700325763,1489092914,1652998965,1658584952,6796257338,1748428943,1703356590,1765800234,1711561188,1716406304,1539152441,6804558564,1698436889,1266657791,1559297917,1894249148,1617057696,1781270319"
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # The newest release, never a beta or a release candidate.
+      - name: Select Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          bash .github/select-xcode.sh ${{ matrix.os }}
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Create and boot the simulator
+        id: sim
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          # The runner's iOS ${{ matrix.os }} runtimes, newest first. A runtime made for one device, such as iOS-27-2-iPhone19-4, is left out.
+          runtimes() {
+            xcrun simctl list runtimes -j | OS='${{ matrix.os }}' python3 -c '
+          import json, os, re, sys
+          rs = [r for r in json.load(sys.stdin)["runtimes"] if r["platform"] == "iOS" and r["isAvailable"] and r["version"].split(".")[0] == os.environ["OS"] and re.search(r"\.iOS-\d+-\d+$", r["identifier"])]
+          rs.sort(key=lambda r: [int(p) for p in r["version"].split(".") if p.isdigit()], reverse=True)
+          print("\n".join(r["identifier"] for r in rs))'
+          }
+          RUNTIMES=$(runtimes)
+          if [ -z "$RUNTIMES" ]; then
+            # Without one, the Xcode chosen above downloads its own.
+            echo "no iOS ${{ matrix.os }} runtime, so $(xcode-select -p) downloads one"
+            xcodebuild -downloadPlatform iOS
+            RUNTIMES=$(runtimes)
+          fi
+          xcrun simctl list runtimes > out/runtimes.txt
+          xcrun simctl list devicetypes -j > out/devicetypes.json
+          # Newest first, by the numbers in the name, until one can be made on a runtime.
+          TYPES=$(PATTERN='${{ matrix.pattern }}' python3 -c '
+          import json, os, re
+          ts = [t for t in json.load(open("out/devicetypes.json"))["devicetypes"] if re.fullmatch(os.environ["PATTERN"], t["name"])]
+          ts.sort(key=lambda t: [int(n) for n in re.findall(r"\d+", t["name"])], reverse=True)
+          print("\n".join(t["identifier"] for t in ts))')
+          UDID=""
+          for RUNTIME in $RUNTIMES; do
+            for TYPE in $TYPES; do
+              if UDID=$(xcrun simctl create "Listing ${{ matrix.tag }}" "$TYPE" "$RUNTIME" 2>/dev/null); then break 2; fi
+              UDID=""
+            done
+          done
+          [ -n "$UDID" ] || { echo "no device matching '${{ matrix.pattern }}' can be made on iOS ${{ matrix.os }}"; cat out/runtimes.txt; exit 1; }
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          # bootstatus -b boots the device first.
+          for attempt in 1 2 3; do
+            if xcrun simctl bootstatus "$UDID" -b; then break; fi
+            sleep 10
+          done
+          xcrun simctl ui "$UDID" appearance dark
+          { echo "device type: $TYPE"; echo "runtime: $RUNTIME"; echo "UI test built and run with:"; xcodebuild -version; } > out/device.txt
+          bash pictures/status_bar.sh "$UDID" >> out/device.txt
+          cat out/device.txt
+
+      - name: Build the UI test
+        run: |
+          cd pictures
+          xcodegen generate
+          xcodebuild build-for-testing \
+            -project AlbumsListingPictures.xcodeproj -scheme Host \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=NO > ../out/build.log 2>&1 || {
+              grep -E -B3 -A12 "error:" ../out/build.log | head -250
+              tail -5 ../out/build.log
+              exit 1
+            }
+          grep -E "warning:|BUILD" ../out/build.log | sort -u | tail -40
+
+      # build-ipa.yml uploads the simulator build as a bare zip, with archive: false, and such an artifact is named after its file, .zip included (Ammy's look-audit run 49919462557).
+      - uses: actions/download-artifact@v7
+        with:
+          name: ${{ needs.build.outputs.name }}-simulator.zip
+          path: albums-download
+
+      # download-artifact may unpack the zip or keep it. Either way Albums.app ends up in albums-app, with the programs of the app and its share extension marked executable again.
+      - name: Unpack Albums
+        run: |
+          set -euo pipefail
+          mkdir -p albums-app
+          ZIP=$(find albums-download -name '*.zip' -print -quit)
+          if [ -n "$ZIP" ]; then ditto -x -k "$ZIP" albums-app; else ditto albums-download albums-app; fi
+          for BUNDLE in albums-app/Albums.app albums-app/Albums.app/PlugIns/*.appex; do
+            EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$BUNDLE/Info.plist")
+            chmod +x "$BUNDLE/$EXE"
+          done
+          { echo "Albums: ${{ needs.build.outputs.name }}, built by build-ipa.yml with:"; plutil -p albums-app/Albums.app/Info.plist | grep -E "DTSDKName|DTXcode\"|DTPlatformVersion|CFBundleVersion|CFBundleShortVersionString|GitCommit"; } | tee -a out/device.txt
+
+      - name: Photograph
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          # A test that fails still leaves its pictures and logs, so nothing here stops the step until its end, which fails it when there's no picture.
+          set +e
+          set -uo pipefail
+          echo "albums: $(echo "$ALBUMS" | tr ',' '\n' | grep -c .)" | tee -a out/device.txt
+          # run_tests LOG TEST... runs those tests of ListingTests in one xcodebuild, and succeeds when testLibrary passed.
+          run_tests() {
+            LOG=$1
+            shift
+            ONLY=""
+            for TEST in "$@"; do ONLY="$ONLY -only-testing:ListingUITests/ListingTests/$TEST"; done
+            TEST_RUNNER_LISTING_OUT="$PWD/out" TEST_RUNNER_LISTING_ALBUMS="$ALBUMS" xcodebuild test-without-building \
+              -project pictures/AlbumsListingPictures.xcodeproj -scheme Host \
+              -destination "id=$UDID" \
+              -derivedDataPath pictures/dd \
+              $ONLY \
+              CODE_SIGNING_ALLOWED=NO > "$LOG" 2>&1 || echo "xcodebuild exited $?"
+            grep -E "Test Case|error:" "$LOG" | tail -10
+            grep -qF "testLibrary]' passed" "$LOG"
+          }
+          # A fresh install, as someone who just installed Albums has.
+          install_albums() {
+            xcrun simctl install "$UDID" albums-app/Albums.app || echo "Albums wasn't installed"
+          }
+          # Albums' log, copied before an uninstall takes it. It's in the App Group's container, or in the app's own Application Support folder when the install has no App Group (Shared/AppGroup.swift).
+          save_log() {
+            GROUP=$(xcrun simctl get_app_container "$UDID" com.local.albums group.com.local.albums 2>/dev/null)
+            DATA=$(xcrun simctl get_app_container "$UDID" com.local.albums data 2>/dev/null)
+            for FILE in "$GROUP/albums.log" "$DATA/Library/Application Support/albums.log"; do
+              if [ -f "$FILE" ]; then
+                echo "Albums' log: $FILE"
+                cp "$FILE" "$1"
+                return
+              fi
+            done
+            echo "Albums left no albums.log"
+          }
+          WATCH=""
+          TESTS="testLibrary"
+          case "${{ matrix.tag }}" in ipad-*)
+            # An iPad's status bar shows the date, which comes from the runner's clock. The test asks for the clock to move while it takes the picture (withDemoClock in ListingTests.swift).
+            bash pictures/demo_clock.sh out > out/clock.log 2>&1 &
+            WATCH=$!
+            export TEST_RUNNER_LISTING_CLOCK=1
+            # Ammy's iPad pictures showed Ammy in a window, with a grip in its corner, until Full Screen Apps was chosen (Ammy's run 49941084614). XCTest runs a class's tests in the order of their names, so Settings goes first, in the same xcodebuild.
+            TESTS="testFullScreenApps testLibrary"
+            ;;
+          esac
+          install_albums
+          if ! run_tests out/xcodebuild-1.log $TESTS; then
+            # One more try, with Albums installed again, as Ammy's pictures have for a launch that XCUITest lost. A job that fails both tries fails below, and gh run rerun --failed runs it again on a fresh runner.
+            xcrun simctl terminate "$UDID" com.local.albums > /dev/null 2>&1
+            save_log out/albums-try-1.log
+            xcrun simctl uninstall "$UDID" com.local.albums
+            install_albums
+            run_tests out/xcodebuild-2.log testLibrary
+          fi
+          save_log out/albums.log
+          if [ -n "$WATCH" ]; then
+            # Puts the clock back if a test stopped during its picture.
+            kill "$WATCH"
+            wait "$WATCH"
+            cat out/clock.log
+          fi
+          ls out
+          [ -f out/library.png ] || { echo "::error::No picture of the library. gh run rerun --failed runs this class again."; exit 1; }
+          cp out/library.png "out/albums-${{ matrix.tag }}.png"
+          SIZE=$(sips -g pixelWidth -g pixelHeight out/library.png | awk '/pixelWidth/ {w = $2} /pixelHeight/ {h = $2} END {print w "x" h}')
+          echo "picture: $SIZE, for a class that takes ${{ matrix.size }}" | tee -a out/device.txt
+          [ "$SIZE" = "${{ matrix.size }}" ] || echo "::warning::The picture is $SIZE, a size the App Store doesn't take for ${{ matrix.tag }}."
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: listing-${{ matrix.tag }}
+          path: out

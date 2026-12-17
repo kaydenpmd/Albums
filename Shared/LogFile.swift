@@ -102,11 +102,11 @@ enum LogFile {
     private static let header: Void = {
         let info = Bundle.main.infoDictionary ?? [:]
         let version = info["CFBundleShortVersionString"] as? String ?? "unknown"
-        let build = info["CFBundleVersion"] as? String ?? "unknown"
+        let commit = info["GitCommit"] as? String ?? "local"
         let system = ProcessInfo.processInfo.operatingSystemVersionString
         let options = ProcessInfo.processInfo.arguments.dropFirst()
         let given = options.isEmpty ? "none" : options.joined(separator: " ")
-        enqueue("==== Albums \(version), build \(build), \(process), \(timeZone()), iOS \(system), options: \(given)", at: .now)
+        enqueue("==== Albums \(version), commit \(commit), \(process), \(timeZone()), iOS \(system), options: \(given)", at: .now)
     }()
 
     /// "UTC-06:00 America/Chicago". Tuner's log gives the offset the same way.
