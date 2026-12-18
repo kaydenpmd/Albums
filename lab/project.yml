@@ -1,0 +1,51 @@
+name: AlbumsLookLab
+
+# LAB (look-audit, Dec 18, 2026): never merged. Host is the app the UI tests belong to. The tests drive Albums and Apple's own apps by bundle identifier, and open Host for its pages that measure what UIKit and SwiftUI give by themselves (Host/HostApp.swift). look-audit.yml installs Albums as build-ipa.yml builds a release. A copy of Ammy's lab/project.yml with Albums' names.
+
+options:
+  bundleIdPrefix: com.local
+  deploymentTarget:
+    iOS: "26.0"
+
+targets:
+  Host:
+    type: application
+    platform: iOS
+    sources:
+      - path: Host
+    info:
+      path: Host/Info.plist
+      properties:
+        CFBundleDisplayName: Host
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        "UISupportedInterfaceOrientations~ipad":
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.local.albumslookhost
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+    scheme:
+      testTargets:
+        - AlbumsLookUITests
+
+  AlbumsLookUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: AlbumsLookUITests
+    dependencies:
+      - target: Host
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.local.albumslookhost.uitests
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Host
+        TARGETED_DEVICE_FAMILY: "1,2"

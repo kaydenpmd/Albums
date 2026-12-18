@@ -1,0 +1,262 @@
+name: Look audit
+
+# LAB (look-audit, Dec 18, 2026): runs only on the look-audit branch, never on main, and releases nothing.
+#
+# It builds Albums as build-ipa.yml builds a release, then photographs Albums' screens, and the Apple screens they're measured against, in iOS 27 simulators, in dark mode and in light. Albums shows the albums of its listing's pictures, from Apple's catalog, in a library of their own (Albums/DemoLibrary.swift), so it needs no lab code of its own. The pictures, each screen's accessibility tree and the logs come back as one artifact per simulator.
+#
+# A copy of Ammy's look-audit.yml (Ammy's branch look-audit), without Ammy's receiver, with the simulators made as listing-pictures.yml makes them.
+
+on:
+  push:
+    branches: [look-audit]
+  workflow_dispatch:
+
+jobs:
+  build:
+    uses: ./.github/workflows/build-ipa.yml
+
+  photograph:
+    needs: build
+    strategy:
+      fail-fast: false
+      # pattern finds the newest device of that name the runner's iOS 27 can make. suite full photographs every screen of Albums and Apple's, in dark and in light. suite quick photographs the library, Settings' first page and the margins page in dark, for the widths between: Music's grid was measured on a 402 pt iPhone (the 17 Pro here) and on the iPhone SE.
+      matrix:
+        include:
+          - tag: se
+            pattern: 'iPhone SE \(3rd generation\)'
+            suite: full
+          - tag: 17pro
+            pattern: 'iPhone \d+ Pro'
+            suite: full
+          - tag: ipad
+            pattern: 'iPad Air 11-inch.*'
+            suite: full
+          - tag: 17e
+            pattern: 'iPhone \d+e'
+            suite: quick
+          - tag: promax
+            pattern: 'iPhone \d+ Pro Max'
+            suite: quick
+    runs-on: xcode-27
+    timeout-minutes: 100
+    env:
+      # The first 24 of the listing's albums, the owner's most played (listing-pictures.yml). An iPhone shows the first 12 and an iPad all 24, fewer than the 42 the iPad Pro 13-inch needs, so Apple's lookups, about 20 a minute, finish sooner.
+      ALBUMS: "6766353206,1871258329,1753900450,1710637196,6820626270,1793499562,6769568449,6778183551,6785932395,1840171745,6809309044,6813344608,1635469682,1651945753,1440881047,577740831,1806614239,1750576829,1852344560,1540691197,261199230,1418213110,1700325763,1489092914"
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # The runner's newest Xcode 27 release, never a beta or a release candidate, as on main.
+      - name: Select Xcode
+        run: bash .github/select-xcode.sh 27
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Create and boot the simulator
+        id: sim
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          # The software keyboard, not a hardware one.
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false || true
+          # The runner's iOS 27 runtimes, newest first. A runtime made for one device, such as iOS-27-2-iPhone19-4, is left out.
+          RUNTIMES=$(xcrun simctl list runtimes -j | python3 -c '
+          import json, re, sys
+          rs = [r for r in json.load(sys.stdin)["runtimes"] if r["platform"] == "iOS" and r["isAvailable"] and r["version"].split(".")[0] == "27" and re.search(r"\.iOS-\d+-\d+$", r["identifier"])]
+          rs.sort(key=lambda r: [int(p) for p in r["version"].split(".") if p.isdigit()], reverse=True)
+          print("\n".join(r["identifier"] for r in rs))')
+          xcrun simctl list runtimes > out/runtimes.txt
+          xcrun simctl list devicetypes -j > out/devicetypes.json
+          # Newest first, by the numbers in the name, until one can be made on a runtime.
+          TYPES=$(PATTERN='${{ matrix.pattern }}' python3 -c '
+          import json, os, re
+          ts = [t for t in json.load(open("out/devicetypes.json"))["devicetypes"] if re.fullmatch(os.environ["PATTERN"], t["name"])]
+          ts.sort(key=lambda t: [int(n) for n in re.findall(r"\d+", t["name"])], reverse=True)
+          print("\n".join(t["identifier"] for t in ts))')
+          UDID=""
+          for RUNTIME in $RUNTIMES; do
+            for TYPE in $TYPES; do
+              if UDID=$(xcrun simctl create "Look ${{ matrix.tag }}" "$TYPE" "$RUNTIME" 2>/dev/null); then break 2; fi
+              UDID=""
+            done
+          done
+          [ -n "$UDID" ] || { echo "no device matching '${{ matrix.pattern }}' can be made on iOS 27"; cat out/runtimes.txt; exit 1; }
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          for attempt in 1 2 3; do
+            if xcrun simctl bootstatus "$UDID" -b; then break; fi
+            sleep 10
+          done
+          { echo "device type: $TYPE"; echo "runtime: $RUNTIME"; echo "UI tests built and run with:"; xcodebuild -version; } > out/device.txt
+          bash pictures/status_bar.sh "$UDID" >> out/device.txt
+          # Which apps this simulator has, for the tests of Apple's screens to skip the rest.
+          xcrun simctl listapps "$UDID" > out/apps.txt || true
+          APPS=$(python3 -c '
+          import re
+          print(",".join(sorted(set(re.findall(r"CFBundleIdentifier = \"?([\w.\-]+)\"?;", open("out/apps.txt").read())))))' || true)
+          echo "apps=$APPS" >> "$GITHUB_OUTPUT"
+          cat out/device.txt
+
+      - name: Build the UI tests
+        run: |
+          cd lab
+          xcodegen generate
+          xcodebuild build-for-testing \
+            -project AlbumsLookLab.xcodeproj -scheme Host \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=NO > ../out/build.log 2>&1 || {
+              grep -E -B3 -A12 "error:" ../out/build.log | head -250
+              tail -5 ../out/build.log
+              exit 1
+            }
+          grep -E "warning:|BUILD" ../out/build.log | sort -u | tail -40
+
+      # build-ipa.yml uploads the simulator build as a bare zip, with archive: false, and such an artifact is named after its file, .zip included (Ammy's run 49919462557).
+      - uses: actions/download-artifact@v7
+        with:
+          name: ${{ needs.build.outputs.name }}-simulator.zip
+          path: albums-download
+
+      # download-artifact may unpack the zip or keep it. Either way Albums.app ends up in albums-app, with the programs of the app and its share extension marked executable again.
+      - name: Unpack Albums
+        run: |
+          set -euo pipefail
+          mkdir -p albums-app
+          ZIP=$(find albums-download -name '*.zip' -print -quit)
+          if [ -n "$ZIP" ]; then ditto -x -k "$ZIP" albums-app; else ditto albums-download albums-app; fi
+          for BUNDLE in albums-app/Albums.app albums-app/Albums.app/PlugIns/*.appex; do
+            EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$BUNDLE/Info.plist")
+            chmod +x "$BUNDLE/$EXE"
+          done
+          { echo "Albums: ${{ needs.build.outputs.name }}, built by build-ipa.yml with:"; plutil -p albums-app/Albums.app/Info.plist | grep -E "DTSDKName|DTXcode\"|DTPlatformVersion|CFBundleVersion|CFBundleShortVersionString|GitCommit"; } | tee -a out/device.txt
+
+      # The release build is signed ad hoc with its entitlements (build-ipa.yml), and the simulator build isn't signed, so it has no App Group: the library shows its notice about that, and the share extension refuses to save. This signs a copy as the release is signed, and the passes below install that copy if the simulator then gives Albums its group, and the copy as built if not.
+      - name: Sign a copy with the App Group
+        id: group
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          # Signing that fails leaves the copy as built, so nothing here stops the step.
+          set +e
+          set -uo pipefail
+          xcodegen generate > /dev/null
+          rm -rf albums-signed
+          mkdir albums-signed
+          ditto albums-app/Albums.app albums-signed/Albums.app
+          codesign --force --sign - --entitlements ShareExtension/ShareExtension.entitlements albums-signed/Albums.app/PlugIns/ShareExtension.appex
+          codesign --force --sign - --entitlements Albums/Albums.entitlements albums-signed/Albums.app
+          codesign -d --entitlements - --xml albums-signed/Albums.app > out/entitlements.xml 2>&1
+          xcrun simctl install "$UDID" albums-signed/Albums.app
+          xcrun simctl launch "$UDID" com.local.albums
+          sleep 8
+          xcrun simctl terminate "$UDID" com.local.albums
+          GROUP=$(xcrun simctl get_app_container "$UDID" com.local.albums group.com.local.albums 2>/dev/null)
+          DATA=$(xcrun simctl get_app_container "$UDID" com.local.albums data 2>/dev/null)
+          { echo "group container: ${GROUP:-none}"; ls -la "$GROUP" 2>&1; echo "data container: $DATA"; } | tee out/appgroup.txt
+          for FILE in "$GROUP/albums.log" "$DATA/Library/Application Support/albums.log"; do
+            [ -f "$FILE" ] && { echo "== $FILE"; cat "$FILE"; } >> out/appgroup.txt
+          done
+          if [ -n "$GROUP" ] && grep -q "\[app group\] using" out/appgroup.txt; then
+            echo "app=albums-signed/Albums.app" >> "$GITHUB_OUTPUT"
+            echo "Albums has its App Group in the simulator when it's signed as the release is" | tee -a out/device.txt
+          else
+            echo "app=albums-app/Albums.app" >> "$GITHUB_OUTPUT"
+            echo "Albums has no App Group in the simulator, even signed as the release is, so the passes use the copy as built" | tee -a out/device.txt
+          fi
+          xcrun simctl uninstall "$UDID" com.local.albums
+
+      - name: Photograph
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+          APPS: ${{ steps.sim.outputs.apps }}
+          ALBUMS_APP: ${{ steps.group.outputs.app }}
+          SUITE: ${{ matrix.suite }}
+          TAG: ${{ matrix.tag }}
+        run: |
+          # A test that fails still leaves its pictures and logs, so nothing here stops the step.
+          set +e
+          set -uo pipefail
+          case "$TAG" in
+            ipad) IDS=$ALBUMS ;;
+            *) IDS=$(echo "$ALBUMS" | cut -d, -f1-12) ;;
+          esac
+          echo "albums shown: $(echo "$IDS" | tr ',' '\n' | grep -c .), from $ALBUMS_APP" | tee -a out/device.txt
+          # run_test TEST MODE ATTEMPTS
+          run_test() {
+            for attempt in $(seq 1 "$3"); do
+              LOG="out/xcodebuild-$1-$2-$attempt.log"
+              TEST_RUNNER_LAB_OUT="$PWD/out" TEST_RUNNER_LAB_SUFFIX="-$2" TEST_RUNNER_LAB_APPS="$APPS" TEST_RUNNER_LAB_ALBUMS="$IDS" xcodebuild test-without-building \
+                -project lab/AlbumsLookLab.xcodeproj -scheme Host \
+                -destination "id=$UDID" \
+                -derivedDataPath lab/dd \
+                -parallel-testing-enabled NO \
+                -only-testing:"AlbumsLookUITests/ScreenshotTests/$1" \
+                CODE_SIGNING_ALLOWED=NO > "$LOG" 2>&1 || echo "$1 $2: xcodebuild exited $?"
+              xcrun simctl terminate "$UDID" com.local.albums > /dev/null 2>&1
+              grep -E "Test Case|error:" "$LOG" | tail -10
+              # A launch that XCUITest loses fails the test at once, so only a pass ends the tries.
+              if grep -q "' passed" "$LOG"; then break; fi
+            done
+          }
+          # Albums' log, copied before an uninstall takes it. It's in the App Group's container, or in the app's own Application Support folder when the install has no App Group (Shared/AppGroup.swift).
+          save_log() {
+            GROUP=$(xcrun simctl get_app_container "$UDID" com.local.albums group.com.local.albums 2>/dev/null)
+            DATA=$(xcrun simctl get_app_container "$UDID" com.local.albums data 2>/dev/null)
+            for FILE in "$GROUP/albums.log" "$DATA/Library/Application Support/albums.log"; do
+              if [ -f "$FILE" ]; then
+                cp "$FILE" "$1"
+                return
+              fi
+            done
+            echo "Albums left no albums.log"
+          }
+          # A fresh install for each appearance, so each pass sees what a first launch sees: an empty library and no answers to the system's questions.
+          install_albums() {
+            xcrun simctl uninstall "$UDID" com.local.albums > /dev/null 2>&1
+            xcrun simctl install "$UDID" "$ALBUMS_APP" || echo "Albums wasn't installed"
+          }
+          if [ "$TAG" = ipad ]; then
+            # Apps open in windows on iPadOS 27.2 until Full Screen Apps is chosen (Ammy's run 49941084614).
+            run_test testFullScreenApps setup 2
+          fi
+          if [ "$SUITE" = full ]; then
+            MODES="dark light"
+          else
+            MODES="dark"
+          fi
+          for MODE in $MODES; do
+            xcrun simctl ui "$UDID" appearance "$MODE"
+            sleep 2
+            install_albums
+            if [ "$SUITE" = full ]; then
+              run_test testEmpty "$MODE" 2
+              run_test testLibrary "$MODE" 2
+              if [ "$MODE" = dark ]; then
+                run_test testTextSizes "$MODE" 1
+              fi
+              # The album's page in Safari, for the share sheet. Without Music, iOS opens Apple Music's links in Safari.
+              xcrun simctl openurl "$UDID" "https://music.apple.com/us/album/$(echo "$IDS" | cut -d, -f1)" || echo "Safari didn't open the album's page"
+              sleep 12
+              run_test testShareExtension "$MODE" 1
+            else
+              run_test testLibraryTop "$MODE" 2
+            fi
+            save_log "out/albums-$MODE.log"
+            # Apple's apps come after every picture of Albums, because a question one of them raises can stay up over whatever is photographed next (Barq's run 46332420134).
+            run_test testSettings "$MODE" 1
+            run_test testMargins "$MODE" 1
+            if [ "$SUITE" = full ]; then
+              run_test testFiles "$MODE" 1
+              run_test testCreationSheets "$MODE" 1
+              run_test testPhotos "$MODE" 1
+              run_test testSheetButtons "$MODE" 1
+            fi
+          done
+          find out -type f | wc -l
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: look-${{ matrix.tag }}
+          path: out
