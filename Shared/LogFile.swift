@@ -224,8 +224,7 @@ extension LogSharing {
     static let app = App(
         name: "Albums",
         address: "albums/ios",
-        asksFirst: false,
-        text: "To help improve Albums, this version automatically shares its log with the developer. It takes out names, songs, addresses, and file locations first. You can change this in Settings.",
+        text: "Help improve Albums by sharing its log with the developer. The log says what Albums did and what went wrong. Albums takes out names, albums, addresses, and file locations first. You can change this later in Settings.",
         numbersItsCopy: true,
         folder: { AppGroup.containerURL },
         defaultsSuite: { AppGroup.identifier }
