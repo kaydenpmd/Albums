@@ -20,23 +20,18 @@ jobs:
     strategy:
       fail-fast: false
       # pattern finds the newest device of that name the runner's iOS 27 can make. suite full photographs every screen of Albums and Apple's, in dark and in light. suite quick photographs the library, Settings' first page and the margins page in dark, for the widths between: Music's grid was measured on a 402 pt iPhone (the 17 Pro here) and on the iPhone SE.
+      # Since the second run, only the SE and the iPad, whose screens the first run, 50257416426, left out. That run has the 17 Pro's, the 17e's and the Pro Max's, which were:
+      #   - tag: 17pro, pattern: 'iPhone \d+ Pro', suite: full
+      #   - tag: 17e, pattern: 'iPhone \d+e', suite: quick
+      #   - tag: promax, pattern: 'iPhone \d+ Pro Max', suite: quick
       matrix:
         include:
           - tag: se
             pattern: 'iPhone SE \(3rd generation\)'
             suite: full
-          - tag: 17pro
-            pattern: 'iPhone \d+ Pro'
-            suite: full
           - tag: ipad
             pattern: 'iPad Air 11-inch.*'
             suite: full
-          - tag: 17e
-            pattern: 'iPhone \d+e'
-            suite: quick
-          - tag: promax
-            pattern: 'iPhone \d+ Pro Max'
-            suite: quick
     runs-on: xcode-27
     timeout-minutes: 100
     env:
