@@ -25,6 +25,10 @@ import os
 /// file need: the process after each stamp, O_APPEND, the App Group and
 /// `flush()`. Ammy's Ammy/LogFile.swift is another copy. A fix to one may
 /// belong in the others.
+///
+/// Log sharing (LogSharing.swift) gets every line that `write` takes, with
+/// its private values taken out, once the person has said it may. The share
+/// extension adds its lines to the same outbox, in the App Group container.
 enum LogFile {
     private static let maxBytes: UInt64 = 5 * 1024 * 1024
     private static let queue = DispatchQueue(label: "com.local.albums.log", qos: .utility)
@@ -42,8 +46,18 @@ enum LogFile {
     private static var syncPending = false
 
     /// One line, stamped with `date`. The first call of a run puts the run's
-    /// first line in ahead of it.
-    static func write(_ text: String, at date: Date = .now) {
+    /// first line in ahead of it. Log sharing gets the line too, with its
+    /// private values taken out, so `message` is a `LogMessage`, which marks
+    /// them (LogMessage.swift).
+    static func write(_ message: LogMessage, at date: Date = .now) {
+        _ = header
+        enqueue(message.full, shared: LogSharing.isWriting ? message.shared : nil, at: date)
+        systemLog.notice("\(message.full, privacy: .public)")
+    }
+
+    /// A line for this log alone, which log sharing never gets: what log
+    /// sharing itself did, and what the person pressed on its page.
+    static func writeUnshared(_ text: String, at date: Date = .now) {
         _ = header
         enqueue(text, at: date)
         systemLog.notice("\(text, privacy: .public)")
@@ -53,7 +67,7 @@ enum LogFile {
     /// after "[screen]". A screen calls this from `onChange(of:initial:)` with
     /// `initial: true`. Its first call gets the first value as both, and then
     /// every line goes in.
-    static func writeChanges(from old: [String], to new: [String]) {
+    static func writeChanges(from old: [LogMessage], to new: [LogMessage]) {
         let first = old == new
         for (index, line) in new.enumerated() where first || index >= old.count || line != old[index] {
             write("[screen] \(line)")
@@ -90,16 +104,19 @@ enum LogFile {
                         try manager.removeItem(at: target)
                     }
                     try manager.copyItem(at: source, to: target)
-                    write("[app] copied \(source.lastPathComponent) to Documents")
+                    write("[app] copied \(source.lastPathComponent, privacy: .public) to Documents")
                 } catch {
-                    write("[app] couldn't copy \(source.lastPathComponent) to Documents. \(error.localizedDescription)")
+                    write("[app] couldn't copy \(source.lastPathComponent, privacy: .public) to Documents. \(error)")
                 }
             }
         }
     }
 
-    /// The first line of every run says what is running. Its own stamp says when.
+    /// The first line of every run says what is running. Its own stamp says
+    /// when. Log sharing's outbox is put in step with the setting first, so
+    /// it's there for the first line that goes to it.
     private static let header: Void = {
+        LogSharing.apply()
         let info = Bundle.main.infoDictionary ?? [:]
         let version = info["CFBundleShortVersionString"] as? String ?? "unknown"
         let commit = info["GitCommit"] as? String ?? "local"
@@ -114,9 +131,13 @@ enum LogFile {
         DateFormatter(fixedFormat: "'UTC'xxx").string(from: .now) + " " + TimeZone.current.identifier
     }
 
-    private static func enqueue(_ text: String, at date: Date) {
+    private static func enqueue(_ text: String, shared: String? = nil, at date: Date) {
         queue.async {
-            append(stamp.string(from: date) + "  " + process + "  " + text + "\n")
+            let stamped = stamp.string(from: date) + "  " + process + "  "
+            append(stamped + text + "\n")
+            if let shared {
+                LogSharing.add(stamped + shared)
+            }
         }
     }
 
@@ -192,4 +213,21 @@ extension DateFormatter {
         locale = Locale(identifier: "en_US_POSIX")
         dateFormat = fixedFormat
     }
+}
+
+extension LogSharing {
+    /// Albums' part of log sharing. It says that it shares rather than
+    /// asking, as Ammy does, and keeps a number for its copy. The outbox and
+    /// the copy's number are in the App Group, so the share extension adds to
+    /// the app's outbox under the same number. The text is the one in
+    /// logs/NOTES.md in the site's repository.
+    static let app = App(
+        name: "Albums",
+        address: "albums/ios",
+        asksFirst: false,
+        text: "To help improve Albums, this version automatically shares its log with the developer. It takes out names, songs, addresses, and file locations first. You can change this in Settings.",
+        numbersItsCopy: true,
+        folder: { AppGroup.containerURL },
+        defaultsSuite: { AppGroup.identifier }
+    )
 }

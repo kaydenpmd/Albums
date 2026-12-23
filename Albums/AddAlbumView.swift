@@ -37,7 +37,7 @@ struct AddAlbumView: View {
 
                     // PasteButton reads the clipboard without iOS asking for permission first.
                     PasteButton(supportedContentTypes: [.url, .plainText]) { providers in
-                        LogFile.write("[screen] Paste pressed, with \(providers.count) item(s) of type \(SharedItemReader.types(of: providers))")
+                        LogFile.write("[screen] Paste pressed, with \(providers.count) item(s) of type \(SharedItemReader.types(of: providers), privacy: .public)")
                         lookupTask?.cancel()
                         lookupTask = Task { await paste(providers) }
                     }
@@ -95,10 +95,10 @@ struct AddAlbumView: View {
     }
 
     /// What the sheet shows, one line each, for the log file.
-    private var recorded: [String] {
+    private var recorded: [LogMessage] {
         [
             "Add Album field = \(text)",
-            "Add Album looking up = \(isLooking ? "True" : "False")",
+            "Add Album looking up = \(isLooking ? "True" : "False", privacy: .public)",
             "Add Album problem = \(problem ?? "")",
         ]
     }
