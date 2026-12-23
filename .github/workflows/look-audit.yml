@@ -24,14 +24,15 @@ jobs:
       #   - tag: 17pro, pattern: 'iPhone \d+ Pro', suite: full
       #   - tag: 17e, pattern: 'iPhone \d+e', suite: quick
       #   - tag: promax, pattern: 'iPhone \d+ Pro Max', suite: quick
+      # The second run, 51218463824, ran suite full on the SE and the iPad. Since the third, suite fixes photographs Albums' own Add Album on a phone, which the first two reached only on the iPad, and the audit's proposed fixes as the Host app draws them, in dark and in light.
       matrix:
         include:
           - tag: se
             pattern: 'iPhone SE \(3rd generation\)'
-            suite: full
+            suite: fixes
           - tag: ipad
             pattern: 'iPad Air 11-inch.*'
-            suite: full
+            suite: fixes
     runs-on: xcode-27
     timeout-minutes: 100
     env:
@@ -215,15 +216,21 @@ jobs:
             # Apps open in windows on iPadOS 27.2 until Full Screen Apps is chosen (Ammy's run 49941084614).
             run_test testFullScreenApps setup 2
           fi
-          if [ "$SUITE" = full ]; then
-            MODES="dark light"
-          else
+          if [ "$SUITE" = quick ]; then
             MODES="dark"
+          else
+            MODES="dark light"
           fi
           for MODE in $MODES; do
             xcrun simctl ui "$UDID" appearance "$MODE"
             sleep 2
             install_albums
+            if [ "$SUITE" = fixes ]; then
+              run_test testAddAlbum "$MODE" 2
+              save_log "out/albums-$MODE.log"
+              run_test testFixes "$MODE" 1
+              continue
+            fi
             if [ "$SUITE" = full ]; then
               run_test testEmpty "$MODE" 2
               run_test testLibrary "$MODE" 2

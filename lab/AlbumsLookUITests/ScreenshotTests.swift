@@ -14,6 +14,8 @@ import XCTest
 ///
 /// The Host app's own pages (lab/Host/HostApp.swift): `testMargins` (the system's margins as UIKit and SwiftUI give them, a grouped list, and an album's two lines with the Footnote style's three leadings) and `testSheetButtons` (a sheet like Add Album with its bar buttons four ways).
 ///
+/// The third run's: `testAddAlbum` (Albums' own Add Album as it opens on a phone) and `testFixes` (the audit's proposed fixes as the Host app draws them).
+///
 /// The workflow runs each test in dark mode and in light, and says which in LAB_SUFFIX. It passes the catalog IDs of the albums to show in LAB_ALBUMS. Everything goes to LAB_OUT: a picture per step, each screen's accessibility tree, and a log of every step (seconds since 1970).
 final class ScreenshotTests: XCTestCase {
     private let environment = ProcessInfo.processInfo.environment
@@ -724,6 +726,66 @@ final class ScreenshotTests: XCTestCase {
             capture(app, "lab-sheet-" + variant)
             typeInField("music", in: app)
             capture(app, "lab-sheet-\(variant)-typed")
+            app.terminate()
+        }
+        log("done")
+    }
+
+    // MARK: The third run
+
+    /// Whether the keyboard is up, and the sheet's height as its grabber reports it, for the log.
+    @MainActor
+    private func sheetState(_ app: XCUIApplication) -> String {
+        let grabber = app.buttons["Sheet Grabber"].firstMatch
+        let height = grabber.exists ? (grabber.value as? String ?? "no value") : "no grabber"
+        return "keyboard \(app.keyboards.firstMatch.exists ? "up" : "down"), sheet \(height)"
+    }
+
+    /// Albums' own Add Album on a phone, opened from the bar as people open it. The first two runs reached it only on the iPad, because the share sheet before it stayed up on the iPhones. It's photographed as it opens, then 1.5 s and 4.5 s after the tap, for whether it rests at half height and whether the keyboard comes up by itself.
+    @MainActor
+    func testAddAlbum() {
+        logName = "add-album\(suffix).txt"
+        let app = launchAlbums(demo: true)
+        waitForCovers(app, limit: 120)
+        let add = app.buttons.matching(NSPredicate(format: "label == %@", "Add Album")).firstMatch
+        if add.waitForExistence(timeout: 10) {
+            log("tapping 'Add Album' at \(add.frame)")
+            add.tap()
+            Thread.sleep(forTimeInterval: 0.2)
+            shot("add-t0")
+            log("add-t0: \(sheetState(app))")
+            Thread.sleep(forTimeInterval: 1.3)
+            capture(app, "add")
+            log("add: \(sheetState(app))")
+            Thread.sleep(forTimeInterval: 3)
+            capture(app, "add-later")
+            log("add-later: \(sheetState(app))")
+            tapFirst(["Cancel"], in: app)
+        } else {
+            log("no Add Album button")
+        }
+        app.terminate()
+        log("done")
+    }
+
+    /// The audit's fixes as the Host app draws them, before the owner's yes: Albums' grid as it is and with Music's spacing, then Add Album's sheet as it is and with SwiftUI's close and confirm buttons and no half-height detent, each sheet opened by a tap as Albums' is.
+    @MainActor
+    func testFixes() {
+        logName = "fixes\(suffix).txt"
+        for page in ["grid", "grid-fix"] {
+            let app = openHost(page)
+            capture(app, "lab-" + page)
+            app.terminate()
+        }
+        for variant in ["albums", "close-confirm-full"] {
+            let app = openHost("tapsheet-" + variant)
+            if tapFirst(["open"], in: app) {
+                capture(app, "lab-tapsheet-" + variant)
+                log("\(variant): \(sheetState(app))")
+                typeInField("music", in: app)
+                capture(app, "lab-tapsheet-\(variant)-typed")
+                log("\(variant) after typing: \(sheetState(app))")
+            }
             app.terminate()
         }
         log("done")
