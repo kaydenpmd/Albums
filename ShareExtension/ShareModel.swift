@@ -33,7 +33,7 @@ final class ShareModel {
 
         // Logged because what each app passes to a share extension isn't documented
         // anywhere; this line is the record of what actually arrived.
-        LogFile.write("[share] shared \(providers.count) item(s) of type \(SharedItemReader.types(of: providers), privacy: .public), and \(texts.count) post text(s)")
+        LogFile.write("[share] shared \(providers.count) item(s) of type \(typeIdentifiers: SharedItemReader.types(of: providers)), and \(texts.count) post text(s)")
 
         guard AppGroup.isShared else {
             LogFile.write("[share] share extension has no app group; refusing to save into a library the app can't see")
