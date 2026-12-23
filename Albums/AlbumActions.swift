@@ -28,6 +28,9 @@ struct AlbumMenuPreview: View {
                 title
                     .font(.headline)
                     .lineLimit(2)
+                    // The E at the title's cap height, as Apple's is, and as
+                    // the grid's is.
+                    .imageScale(.small)
 
                 Text(album.displayArtist)
                     .font(.subheadline)
@@ -49,7 +52,9 @@ struct AlbumMenuPreview: View {
     }
 
     /// The title, with the explicit "E" after it when there is one, flowing
-    /// with the text if the title wraps.
+    /// with the text if the title wraps. The E is gray, as Music's is. Until
+    /// Dec 23, 2026, it was at the symbol's medium scale, 15.5 pt beside
+    /// capitals 12 pt tall on the SE (Albums' look audit, run 51218463824).
     private var title: Text {
         guard album.isExplicit else { return Text(album.displayTitle) }
         let badge = Text(Image(systemName: "e.square.fill")).foregroundStyle(.secondary)
