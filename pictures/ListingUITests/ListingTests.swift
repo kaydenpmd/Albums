@@ -123,7 +123,9 @@ final class ListingTests: XCTestCase {
             return
         }
         let app = XCUIApplication(bundleIdentifier: Self.albums)
-        app.launchArguments = ["-demoAlbumIDs", ids]
+        // -ShareLog NO answers the log sharing page, so the page stays away
+        // and the simulator sends no log.
+        app.launchArguments = ["-demoAlbumIDs", ids, "-ShareLog", "NO"]
         app.launch()
         _ = app.wait(for: .runningForeground, timeout: 20)
         log("launched with \(ids.split(separator: ",").count) albums")

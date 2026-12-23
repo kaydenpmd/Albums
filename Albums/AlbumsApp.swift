@@ -17,10 +17,16 @@ struct AlbumsApp: App {
         WindowGroup {
             LibraryView()
                 .environment(store)
+                .logSharingPage()
         }
         .onChange(of: scenePhase) { _, phase in
             // ScenePhase's own case names: active, inactive and background.
             LogFile.write("[app] \(phase)")
+            // Log sharing sends when Albums comes to the front and when it
+            // leaves the screen, at most once an hour. The Settings app may
+            // have changed its setting meanwhile.
+            if phase == .active { LogSharing.apply() }
+            if phase != .inactive { LogSharing.sendIfDue() }
             if phase == .background {
                 LogFile.copyToDocuments()
             }

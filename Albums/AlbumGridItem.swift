@@ -177,7 +177,7 @@ final class AlbumGridItemController: UIViewController, UIContextMenuInteractionD
         sheet.popoverPresentationController?.sourceView = view
         sheet.popoverPresentationController?.sourceRect = view.bounds
         sheet.completionWithItemsHandler = { activity, completed, _, error in
-            let outcome = error?.localizedDescription ?? (completed ? "completed" : "not completed")
+            let outcome: LogMessage = error.map { "\($0)" } ?? (completed ? "completed" : "not completed")
             LogFile.write("[screen] share sheet closed with \(activity?.rawValue ?? "nothing chosen"), \(outcome)")
         }
         present(sheet, animated: true)

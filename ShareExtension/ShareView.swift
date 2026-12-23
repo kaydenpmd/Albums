@@ -46,8 +46,8 @@ struct ShareView: View {
     }
 
     /// What the sheet shows, one line each, for the log file.
-    private var recorded: [String] {
-        var lines = ["Share status = \(Self.status(of: model.phase))"]
+    private var recorded: [LogMessage] {
+        var lines: [LogMessage] = ["Share status = \(Self.status(of: model.phase), privacy: .public)"]
         if case .failed(let message) = model.phase {
             lines.append("Share problem = \(message)")
         }
