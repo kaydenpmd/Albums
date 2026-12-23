@@ -10,9 +10,9 @@ import XCTest
 /// - `testTextSizes`: the library at the largest of the five ordinary text sizes and at the third of the five larger accessibility sizes.
 /// - `testShareExtension`: Safari's share sheet on an album's page, then Albums' share extension, and Reminders' for comparison. The workflow opens the page in Safari first.
 ///
-/// Apple's screens: `testSettings` (Settings' first page), `testFiles` (Recents, its "…" menu, Browse and a long-press menu), `testCreationSheets` (Contacts' New Contact, Calendar's new event and Reminders' new list) and `testPhotos` (its grid, its albums and a long-press menu). `testFullScreenApps` sets an iPad to Full Screen Apps first, as the listing's pictures do.
+/// Apple's screens: `testSettings` (Settings' first page), `testFiles` (Recents, its "…" menu, Browse and a long-press menu), `testCreationSheets` (Contacts' New Contact, Calendar's new event and Reminders' new list) and `testPhotos` (its grid, its albums, a long-press menu and the question before Delete). `testFullScreenApps` sets an iPad to Full Screen Apps first, as the listing's pictures do.
 ///
-/// The Host app's own pages (lab/Host/HostApp.swift): `testMargins` (the system's margins as UIKit and SwiftUI give them, and a grouped list) and `testSheetButtons` (a sheet like Add Album with its bar buttons four ways).
+/// The Host app's own pages (lab/Host/HostApp.swift): `testMargins` (the system's margins as UIKit and SwiftUI give them, a grouped list, and an album's two lines with the Footnote style's three leadings) and `testSheetButtons` (a sheet like Add Album with its bar buttons four ways).
 ///
 /// The workflow runs each test in dark mode and in light, and says which in LAB_SUFFIX. It passes the catalog IDs of the albums to show in LAB_ALBUMS. Everything goes to LAB_OUT: a picture per step, each screen's accessibility tree, and a log of every step (seconds since 1970).
 final class ScreenshotTests: XCTestCase {
@@ -88,6 +88,31 @@ final class ScreenshotTests: XCTestCase {
         log("tapping outside at \(point)")
         app.coordinate(withNormalizedOffset: point).tap()
         Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    /// Closes a popover, such as iOS 27.2's question before a delete, which has no Cancel (run 50257416426). The tap lands at the end of the screen away from the popover's own `button`, on the region XCUITest calls PopoverDismissRegion, because a tap inside the popover keeps it up.
+    @MainActor
+    private func dismissPopover(_ app: XCUIApplication, awayFrom button: XCUIElement) {
+        let y: CGFloat = button.exists && button.frame.midY > app.frame.midY ? 0.12 : 0.92
+        log("closing the popover with a tap at y \(y), dismiss region \(app.otherElements["PopoverDismissRegion"].exists ? "present" : "missing")")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)).tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        log("after the tap the dismiss region is \(app.otherElements["PopoverDismissRegion"].exists ? "still there" : "gone")")
+    }
+
+    /// Taps a text field and types into it, because a field that a page focuses as it opens may still have no keyboard focus in the test (run 50257416426).
+    @MainActor
+    private func typeInField(_ text: String, in app: XCUIApplication) {
+        let field = app.textFields.firstMatch
+        guard field.waitForExistence(timeout: 3) else {
+            log("no text field to type '\(text)' into")
+            return
+        }
+        field.tap()
+        Thread.sleep(forTimeInterval: 1)
+        field.typeText(text)
+        log("typed '\(text)'")
+        Thread.sleep(forTimeInterval: 1)
     }
 
     /// Answers the system question on screen with the first of `answers` it offers, if one comes within `wait` seconds, and photographs it first when `name` is given. False when none came.
@@ -266,7 +291,7 @@ final class ScreenshotTests: XCTestCase {
     @MainActor
     func testLibrary() {
         logName = "library\(suffix).txt"
-        let app = launchAlbums(demo: true)
+        var app = launchAlbums(demo: true)
         // The albums wait for their details for the first moments.
         capture(app, "library-waiting")
         waitForCovers(app)
@@ -286,8 +311,10 @@ final class ScreenshotTests: XCTestCase {
             Thread.sleep(forTimeInterval: 2)
             capture(app, "library-search-none")
             if !tapFirst(["Cancel", "close", "Close"], in: app, wait: 2) {
+                // The iPad's search field has no Cancel (run 50257416426), so Albums starts again.
                 app.terminate()
-                return
+                app = launchAlbums(demo: true)
+                waitForCovers(app)
             }
         } else {
             log("no search field after the pull")
@@ -311,8 +338,9 @@ final class ScreenshotTests: XCTestCase {
             capture(app, "menu")
             if tapLabel("Delete from Library", in: app, scroll: false) {
                 capture(app, "delete-question")
-                // A dialog with no Cancel closes with a tap above it, away from Delete Album.
-                if !tapFirst(["Cancel"], in: app, wait: 2) { tapOutside(app, CGVector(dx: 0.5, dy: 0.2)) }
+                if !tapFirst(["Cancel"], in: app, wait: 2) {
+                    dismissPopover(app, awayFrom: app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Delete'")).firstMatch)
+                }
             } else {
                 tapOutside(app)
             }
@@ -333,8 +361,7 @@ final class ScreenshotTests: XCTestCase {
         // Add Album, with the keyboard up, then its message for a link it can't read.
         if tapFirst(["Add Album"], in: app) {
             capture(app, "add")
-            app.typeText("hello")
-            Thread.sleep(forTimeInterval: 1)
+            typeInField("hello", in: app)
             if tapFirst(["Add"], in: app) {
                 capture(app, "add-problem")
             }
@@ -382,8 +409,8 @@ final class ScreenshotTests: XCTestCase {
                 element.tap()
                 return true
             }
-            let row = app.buttons.matching(NSPredicate(format: "label == 'Messages' OR label == 'Mail' OR label == 'Notes' OR label == 'Reminders'")).firstMatch
-            guard row.exists else { break }
+            let inRow = NSPredicate(format: "label == 'Messages' OR label == 'Mail' OR label == 'Notes' OR label == 'Reminders' OR label == 'News' OR label == 'Safari'")
+            guard let row = [app.cells.matching(inRow).firstMatch, app.buttons.matching(inRow).firstMatch].first(where: \.exists) else { break }
             log("swiping the row of apps")
             row.swipeLeft()
             Thread.sleep(forTimeInterval: 1)
@@ -422,7 +449,15 @@ final class ScreenshotTests: XCTestCase {
                 if name == "share-result" {
                     Thread.sleep(forTimeInterval: 3)
                     capture(app, "share-after")
-                    tapFirst(["close", "Close", "Cancel"], in: app, wait: 1)
+                    // The extension's own Close, in its bar titled Albums. The first Close in Safari's tree is the page's banner, behind the extension (run 50257416426).
+                    let close = app.navigationBars["Albums"].buttons.firstMatch
+                    if close.exists && close.isHittable {
+                        log("tapping the extension's '\(close.label)' at \(close.frame)")
+                        close.tap()
+                        Thread.sleep(forTimeInterval: 2)
+                    } else {
+                        log("no Close in the extension's bar")
+                    }
                     return
                 }
             }
@@ -446,9 +481,13 @@ final class ScreenshotTests: XCTestCase {
         if tapShareTarget("Albums", in: safari) {
             watchShareExtension(safari)
         }
-        // Reminders' share extension, one of Apple's, for comparison.
+        // Reminders' share extension, one of Apple's, for comparison. The share sheet may still be up after Albums' extension closes.
         Thread.sleep(forTimeInterval: 3)
-        if openShareSheet(safari), tapShareTarget("Reminders", in: safari) {
+        capture(safari, "share-closed")
+        let sheetCell = safari.cells.matching(NSPredicate(format: "label == 'Reminders'")).firstMatch
+        let sheetIsUp = sheetCell.exists && sheetCell.isHittable
+        log("after Albums' extension the share sheet is \(sheetIsUp ? "up" : "gone")")
+        if sheetIsUp || openShareSheet(safari), tapShareTarget("Reminders", in: safari) {
             Thread.sleep(forTimeInterval: 3)
             capture(safari, "ref-share-reminders")
             if !tapFirst(["Cancel", "close", "Close"], in: safari, wait: 2) { tapOutside(safari) }
@@ -489,12 +528,18 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// Presses a first-run page's own button a few times over.
+    /// Presses a first-run page's own button a few times over, waiting up to `wait` seconds for the first, because Photos' What's New comes a few seconds after it opens (run 50257416426).
     @MainActor
-    private func walkWelcome(_ app: XCUIApplication, _ tag: String) {
+    private func walkWelcome(_ app: XCUIApplication, _ tag: String, wait: TimeInterval = 0) {
+        let candidates = ["Continue", "Get Started", "Not Now", "Next", "OK", "Done"]
         for step in 1...3 {
-            let candidates = ["Continue", "Get Started", "Not Now", "Next", "OK", "Done"]
-            guard let label = candidates.first(where: { app.buttons[$0].firstMatch.exists }) else { return }
+            let deadline = Date().addingTimeInterval(step == 1 ? wait : 0)
+            var found = candidates.first { app.buttons[$0].firstMatch.exists }
+            while found == nil && Date() < deadline {
+                Thread.sleep(forTimeInterval: 0.5)
+                found = candidates.first { app.buttons[$0].firstMatch.exists }
+            }
+            guard let label = found else { return }
             log("\(tag) welcome \(step): '\(label)'")
             app.buttons[label].firstMatch.tap()
             Thread.sleep(forTimeInterval: 2.5)
@@ -523,7 +568,12 @@ final class ScreenshotTests: XCTestCase {
         }
         if tapFirst(["More"], in: files) {
             capture(files, "ref-files-more")
-            tapOutside(files, CGVector(dx: 0.06, dy: 0.9))
+            tapOutside(files, CGVector(dx: 0.06, dy: 0.12))
+        }
+        // In run 50257416426 the keyboard came up with the menu and hid the tab bar.
+        if files.keyboards.firstMatch.exists {
+            log("the keyboard is up")
+            tapFirst(["Cancel", "close", "Close"], in: files, wait: 2)
         }
         if tapFirst(["Browse"], in: files) {
             backTo("Browse", in: files)
@@ -561,6 +611,10 @@ final class ScreenshotTests: XCTestCase {
         if let reminders = open("com.apple.reminders", "ref-reminders") {
             walkWelcome(reminders, "ref-reminders")
             capture(reminders, "ref-reminders")
+            // After its first-run pages, Reminders may open a list instead of its page of lists (run 50257416426).
+            if !reminders.buttons["Add List"].firstMatch.exists {
+                tapFirst(["BackButton", "Lists", "Back"], in: reminders, wait: 2)
+            }
             if tapFirst(["Add List"], in: reminders, wait: 5) {
                 capture(reminders, "ref-reminders-new-list")
             }
@@ -569,18 +623,26 @@ final class ScreenshotTests: XCTestCase {
         log("done")
     }
 
-    /// Photos: its grid, its Collections and their albums, and a long-press menu on a picture.
+    /// Photos: its grid, its Collections and their albums, and a long-press menu on a picture with the question its Delete asks.
     @MainActor
     func testPhotos() {
         logName = "photos\(suffix).txt"
         guard let photos = open("com.apple.mobileslideshow", "ref-photos") else { return }
-        walkWelcome(photos, "ref-photos")
+        walkWelcome(photos, "ref-photos", wait: 10)
         capture(photos, "ref-photos")
         let picture = [photos.cells.firstMatch, photos.images.firstMatch].first { $0.exists && $0.isHittable }
         if let picture {
             longPress(picture, "a picture")
             capture(photos, "ref-photos-press")
-            tapOutside(photos, CGVector(dx: 0.06, dy: 0.12))
+            // The question before Delete, Apple's own beside Albums' question before Delete from Library. Cancel keeps the picture.
+            if tapLabel("Delete", in: photos, scroll: false) {
+                capture(photos, "ref-photos-delete-question")
+                if !tapFirst(["Cancel"], in: photos, wait: 2) {
+                    dismissPopover(photos, awayFrom: photos.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Delete'")).firstMatch)
+                }
+            } else {
+                tapOutside(photos, CGVector(dx: 0.06, dy: 0.12))
+            }
         }
         if tapFirst(["Collections"], in: photos, wait: 3) {
             capture(photos, "ref-photos-collections")
@@ -646,9 +708,11 @@ final class ScreenshotTests: XCTestCase {
         let probe = app.staticTexts["probe"].firstMatch
         log("probe: \(probe.exists ? probe.label : "missing")")
         app.terminate()
-        app = openHost("list")
-        capture(app, "lab-list")
-        app.terminate()
+        for page in ["list", "lines"] {
+            app = openHost(page)
+            capture(app, "lab-" + page)
+            app.terminate()
+        }
         log("done")
     }
 
@@ -658,8 +722,7 @@ final class ScreenshotTests: XCTestCase {
         for variant in ["albums", "close-confirm", "close-checkmark-add", "cancel-add-roles"] {
             let app = openHost("sheet-" + variant)
             capture(app, "lab-sheet-" + variant)
-            app.typeText("music")
-            Thread.sleep(forTimeInterval: 1)
+            typeInField("music", in: app)
             capture(app, "lab-sheet-\(variant)-typed")
             app.terminate()
         }

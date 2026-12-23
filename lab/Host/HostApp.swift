@@ -4,6 +4,7 @@ import UIKit
 // LAB (look-audit, Dec 18, 2026): never merged. The app the UI tests belong to. They drive Albums and Apple's apps by bundle identifier, and open this app with -labScreen for its own pages, which show what UIKit and SwiftUI give by themselves:
 // - margins: a large title over gray bars inset by SwiftUI's paddings, and the margins UIKit reports, for the question Albums' CLAUDE.md leaves to the audit, whether Music's 20 pt margin is a system margin.
 // - list: a large title over a grouped list, whose cards sit at the system's margin.
+// - lines: an album's two lines as Albums' grid draws them, with the Footnote style's three leadings.
 // - sheet-<variant>: a sheet like Add Album, with its bar buttons one of four ways, to measure a fix before it goes into Albums.
 
 @main
@@ -14,6 +15,8 @@ struct HostApp: App {
         WindowGroup {
             if screen == "margins" {
                 MarginsPage()
+            } else if screen == "lines" {
+                LinesPage()
             } else if screen == "list" {
                 ListPage()
             } else if screen.hasPrefix("sheet-") {
@@ -55,6 +58,42 @@ struct MarginsPage: View {
             .accessibilityElement()
             .accessibilityLabel(name)
             .accessibilityIdentifier(name)
+    }
+}
+
+/// An album's two lines under a gray square, as Albums' grid draws them (AlbumGridCell), with the Footnote style's three leadings: Albums' own, which is the standard one, then loose and tight. The tree gives each line's frame, and the picture each baseline, to compare with Music's lines in the owner's screenshot.
+struct LinesPage: View {
+    var body: some View {
+        NavigationStack {
+            HStack(alignment: .top, spacing: 12) {
+                cell("standard", .footnote)
+                cell("loose", .footnote.leading(.loose))
+                cell("tight", .footnote.leading(.tight))
+            }
+            .padding(.horizontal, 20)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .navigationTitle("Lines")
+        }
+    }
+
+    private func cell(_ name: String, _ font: Font) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Color.gray
+                .aspectRatio(1, contentMode: .fit)
+                .accessibilityElement()
+                .accessibilityIdentifier("\(name) cover")
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Title \(name)")
+                    .lineLimit(1)
+                    .accessibilityIdentifier("\(name) title")
+                Text("Artist")
+                    .lineLimit(1)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("\(name) artist")
+            }
+            .font(font)
+            .padding(.top, 5)
+        }
     }
 }
 
