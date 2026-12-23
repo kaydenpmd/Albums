@@ -99,7 +99,7 @@ On Nov 11, 2026, the owner had build 6 installed and said "it's working as inten
 
 ## Open
 
-- The look audit of the app's own screens, which the owner chose on Nov 28, 2026, ran in CI on Dec 18 and 22, 2026 (HISTORY.md, Dec 22, 2026). Its four differences wait for the owner's yes, because each changes what people see: L1, the grid's rows, 8.5 pt shorter than Music's on the SE; L2, Add Album's Cancel and Add as words, where Apple's sheets have an X and a checkmark; L3, the empty library's "No Albums Yet", where Apple's empty pages say "No Recents" and "No Reminders"; L4, Add Album nearly the iPad's height, where Apple's sheets are 580 x 660 pt. The measurements, pictures and captures are in the design library at `audits/albums-2026-12-22/`, and the lab is on the branch `look-audit`, which is never merged.
+- The look audit of the app's own screens, which the owner chose on Nov 28, 2026, ran in CI on Dec 18 and 22, 2026 (HISTORY.md, Dec 22, 2026). Its four differences wait for the owner's yes, because each changes what people see: L1, the grid's rows, 8.5 pt shorter than Music's on the SE; L2, Add Album's Cancel and Add, and the share extension's Cancel while it looks an album up, as words, where Apple's sheets have an X and a checkmark; L3, the empty library's "No Albums Yet", where Apple's empty pages say "No Recents" and "No Reminders"; L4, Add Album nearly the iPad's height, where Apple's sheets are 580 x 660 pt. The measurements, pictures and captures are in the design library at `audits/albums-2026-12-22/`, and the lab is on the branch `look-audit`, which is never merged.
 
 ## Checked against
 
