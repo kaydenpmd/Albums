@@ -73,6 +73,8 @@ Each time the app goes to the background, it copies `albums.log` and `albums.log
 
 `LogFile.swift` is a copy of Tuner's, with what two processes sharing one file need, and Ammy has another copy. A fix to one goes to all three.
 
+When the app starts and each time it comes back to the front, it writes a `[signing]` line with the date its signing expires, read from its `embedded.mobileprovision` (`SigningExpiry.swift`, since Dec 22, 2026). On a free Apple ID, iOS stops opening Albums 7 days after it was signed. Ammy and Nuzzle have the same file, and a fix to one goes to all three.
+
 ## Status on Dec 17, 2026
 
 The latest release is 2026.12.17-dev of Dec 17, 2026, the first with a date for a version and the first built with Xcode 27 (HISTORY.md, Dec 17, 2026). Kayden's Source offers it. Build 33 (1.0) of Dec 7, 2026, "Covers that fit, and Apple's wording", had the recheck's changes and the ones the owner said yes to (HISTORY.md, Dec 7, 2026), and it compiled in CI with no Swift errors or warnings.

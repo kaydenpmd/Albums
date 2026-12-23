@@ -9,6 +9,7 @@ struct AlbumsApp: App {
         // The log file's first line, which says what is running, goes in
         // ahead of this one, and the library's first read comes after it.
         LogFile.write("[app] started")
+        SigningExpiry.log()
         // The listing's pictures show albums from Apple's catalog in a library of their own (DemoLibrary).
         _store = State(initialValue: AlbumStore(fileURL: DemoLibrary.makeFile() ?? AlbumStore.defaultFileURL))
     }
@@ -25,6 +26,7 @@ struct AlbumsApp: App {
                 LogFile.copyToDocuments()
             }
             guard phase == .active else { return }
+            SigningExpiry.log()
             // Albums saved from the share sheet were written by the extension while the app wasn't active.
             store.reload()
             Task { await store.resolvePendingAlbums() }
