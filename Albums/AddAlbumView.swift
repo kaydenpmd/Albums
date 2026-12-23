@@ -34,7 +34,7 @@ struct AddAlbumView: View {
 
                     // PasteButton reads the clipboard without iOS asking for permission first.
                     PasteButton(supportedContentTypes: [.url, .plainText]) { providers in
-                        LogFile.write("[screen] Paste pressed, with \(providers.count) item(s) of type \(SharedItemReader.types(of: providers), privacy: .public)")
+                        LogFile.write("[screen] Paste pressed, with \(providers.count) item(s) of type \(typeIdentifiers: SharedItemReader.types(of: providers))")
                         lookupTask?.cancel()
                         lookupTask = Task { await paste(providers) }
                     }

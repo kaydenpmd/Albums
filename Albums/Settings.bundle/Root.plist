@@ -16,7 +16,17 @@
 			<key>Key</key>
 			<string>ShareLog</string>
 			<key>DefaultValue</key>
-			<true/>
+			<false/>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSTitleValueSpecifier</string>
+			<key>Title</key>
+			<string>Version</string>
+			<key>Key</key>
+			<string>Version</string>
+			<key>DefaultValue</key>
+			<string></string>
 		</dict>
 	</array>
 </dict>

@@ -9,6 +9,11 @@ struct AlbumsApp: App {
         // The log file's first line, which says what is running, goes in
         // ahead of this one, and the library's first read comes after it.
         LogFile.write("[app] started")
+        // Albums' page in the Settings app shows the version under Share Log
+        // with Developer, since Dec 23, 2026, as the owner asked: "and
+        // actually put diagnostic data with version". Settings.bundle can
+        // only read it from the app's defaults.
+        UserDefaults.standard.set(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String, forKey: "Version")
         // The listing's pictures show albums from Apple's catalog in a library of their own (DemoLibrary).
         _store = State(initialValue: AlbumStore(fileURL: DemoLibrary.makeFile() ?? AlbumStore.defaultFileURL))
     }
