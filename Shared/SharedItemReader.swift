@@ -70,7 +70,8 @@ enum SharedItemReader {
     /// as, because what each app hands over isn't documented anywhere.
     private static func logUnreadable(_ item: (any NSSecureCoding)?, as typeIdentifier: String, error: (any Error)?) {
         let given = item.map { String(describing: type(of: $0)) } ?? "nothing"
-        LogFile.write("[items] couldn't read \(typeIdentifier) from \(given): \(error?.localizedDescription ?? "no error given")")
+        let failure: LogMessage = error.map { "\($0)" } ?? "no error given"
+        LogFile.write("[items] couldn't read \(typeIdentifier, privacy: .public) from \(given, privacy: .public): \(failure)")
     }
 }
 

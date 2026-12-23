@@ -79,15 +79,15 @@ struct LibraryView: View {
 
     /// What the screen shows and what was asked of it, one line each, for
     /// the log file.
-    private func recorded(showing albums: [Album]) -> [String] {
+    private func recorded(showing albums: [Album]) -> [LogMessage] {
         [
             "Albums = \(store.albums.count)",
             "Waiting for details = \(store.albums.count(where: \.isPending))",
             "Shown = \(albums.count)",
-            "Sort = \(sort.label)",
+            "Sort = \(sort.label, privacy: .public)",
             "Search = \(searchText)",
-            "App Group notice = \(showsSharingNotice ? "True" : "False")",
-            "Add Album = \(isAddingAlbum ? "True" : "False")",
+            "App Group notice = \(showsSharingNotice ? "True" : "False", privacy: .public)",
+            "Add Album = \(isAddingAlbum ? "True" : "False", privacy: .public)",
             "Delete question = \(albumPendingDeletion?.logName ?? "")",
         ]
     }
@@ -100,7 +100,7 @@ struct LibraryView: View {
     /// Opens the album's link, which iOS hands to Apple Music.
     private func openAlbum(_ album: Album) {
         openURL(album.url) { accepted in
-            LogFile.write("[screen] \(accepted ? "opened" : "couldn't open") \(album.logName) in Apple Music")
+            LogFile.write("[screen] \(accepted ? "opened" : "couldn't open", privacy: .public) \(album.logName) in Apple Music")
         }
     }
 
