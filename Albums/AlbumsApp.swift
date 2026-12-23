@@ -15,6 +15,11 @@ struct AlbumsApp: App {
         // actually put diagnostic data with version". Settings.bundle can
         // only read it from the app's defaults.
         UserDefaults.standard.set(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String, forKey: "Version")
+        // LAB (log-sharing-lab): never merged. The lab gives an address that answers nothing, so the log stays on the simulator.
+        if let lab = UserDefaults.standard.string(forKey: "labLogReceiver") {
+            LogSharing.receiver = lab
+            LogFile.write("[lab] log sharing sends to \(lab, privacy: .public)")
+        }
         // The listing's pictures show albums from Apple's catalog in a library of their own (DemoLibrary).
         _store = State(initialValue: AlbumStore(fileURL: DemoLibrary.makeFile() ?? AlbumStore.defaultFileURL))
     }
