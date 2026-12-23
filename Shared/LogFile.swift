@@ -67,6 +67,17 @@ enum LogFile {
         systemLog.notice("\(text, privacy: .public)")
     }
 
+    /// Returns once every line written before the call is in the file. Log
+    /// sharing waits for it before it ends a background task. iOS may suspend
+    /// the app as soon as that task ends, and a line still on the queue would
+    /// then wait until the app runs again, or be lost if iOS ends the app
+    /// first.
+    static func waitUntilWritten() async {
+        await withCheckedContinuation { continuation in
+            queue.async { continuation.resume() }
+        }
+    }
+
     /// Writes each line of `new` that differs from the same line of `old`,
     /// after "[screen]". A screen calls this from `onChange(of:initial:)` with
     /// `initial: true`. Its first call gets the first value as both, and then
