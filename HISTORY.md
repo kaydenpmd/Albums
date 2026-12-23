@@ -193,3 +193,7 @@ On Dec 23, 2026, the owner said yes to all of the look audit's changes in the Ev
 Ammy and Nuzzle's iPhone app have none of the four differences. Ammy's one sheet, the QR scanner, closes with the X at the system's own size, and its one Cancel is an alert's, which iOS draws as a word. Nuzzle's iPhone app has no sheet. L1 is about a grid, and their pages are lists. Their empty pages say "No History" and "No Entries".
 
 The lab can't show the share extension's X while it looks an album up. The simulator gives Albums no App Group, and each share there ends in "Couldn't Add to Albums", as the audit found.
+
+## Dec 23, 2026: a log sharing try's line before the background task ends
+
+Nuzzle's log sharing lab, run 51397475943, found that a try's line may be lost when the app leaves the screen. `sendIfDue` ended its background task as soon as `send()` returned, while the line still waited on LogFile's queue, and iOS suspends an app once its last background task ends. Since then, `sendIfDue` waits for `LogFile.waitUntilWritten()`, new in Shared/LogFile.swift, before it ends the task. LogSharing.swift is the same file in Ammy, Albums and Nuzzle, and Nuzzle's HISTORY.md has the lab's details.
