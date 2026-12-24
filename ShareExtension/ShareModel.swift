@@ -22,9 +22,9 @@ final class ShareModel {
     @ObservationIgnored var onFinish: () -> Void = {}
     @ObservationIgnored var onCancel: () -> Void = {}
     @ObservationIgnored private var finishTask: Task<Void, Never>?
-    /// Set once the extension has been told to close, by Cancel, the close
-    /// button or the timer. Checked after every wait, so a lookup that finishes after Cancel
-    /// doesn't save anything.
+    /// Set once the extension has been told to close, by the close button or
+    /// the timer. Checked after every wait, so a lookup that finishes after
+    /// the close button canceled it doesn't save anything.
     @ObservationIgnored private var isFinished = false
 
     func save(from providers: [NSItemProvider], texts: [String]) async {
@@ -90,12 +90,15 @@ final class ShareModel {
         }
     }
 
-    func done() {
-        close(with: onFinish, because: "Close pressed")
-    }
-
-    func cancel() {
-        close(with: onCancel, because: "Cancel pressed")
+    /// The close button's X. While the album is looked up it cancels, as the X
+    /// does in Calendar's New Event and in Reminders' own share extension, and
+    /// after that it closes the sheet, which has nothing left to save.
+    func closePressed() {
+        if phase == .looking {
+            close(with: onCancel, because: "Close pressed while the album was looked up")
+        } else {
+            close(with: onFinish, because: "Close pressed")
+        }
     }
 
     /// Closes the extension `delay` after a result. The 1.4 and 2.5 second
@@ -116,7 +119,7 @@ final class ShareModel {
         }
     }
 
-    /// Closes the extension once, by Cancel, the close button or the timer, whichever
+    /// Closes the extension once, by the close button or the timer, whichever
     /// comes first. The log line is on disk before the extension closes,
     /// because iOS can end the extension's process soon after.
     private func close(with handler: () -> Void, because reason: String) {

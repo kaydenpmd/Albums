@@ -3,13 +3,16 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Adding an album by pasting its link, for when the share sheet isn't handy.
+/// The sheet takes the system's own size, with no detents: 580 x 660 pt on the
+/// iPad, as Contacts' New Contact and Reminders' New List are, and full height
+/// on the iPhone (finding L4 of Albums' look audit).
 struct AddAlbumView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var isLooking = false
     @State private var problem: String?
-    /// The paste or lookup in progress, cancelled with the sheet so a closed sheet can't still save.
+    /// The paste or lookup in progress, canceled with the sheet so a closed sheet can't still save.
     @State private var lookupTask: Task<Void, Never>?
     @FocusState private var isFieldFocused: Bool
 
@@ -56,10 +59,14 @@ struct AddAlbumView: View {
             }
             .navigationTitle("Add Album")
             .navigationBarTitleDisplayMode(.inline)
+            // Apple's X and checkmark, as Contacts' New Contact, Calendar's
+            // New Event and Reminders' New List have them in iOS 27.2 (finding
+            // L2 of Albums' look audit). SwiftUI labels them, so VoiceOver
+            // reads "Close" and "Done".
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        LogFile.write("[screen] Cancel pressed in Add Album")
+                    Button(role: .close) {
+                        LogFile.write("[screen] Close pressed in Add Album")
                         lookupTask?.cancel()
                         dismiss()
                     }
@@ -68,8 +75,8 @@ struct AddAlbumView: View {
                     if isLooking {
                         ProgressView()
                     } else {
-                        Button("Add") {
-                            LogFile.write("[screen] Add pressed")
+                        Button(role: .confirm) {
+                            LogFile.write("[screen] Done pressed in Add Album")
                             add()
                         }
                         .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -77,7 +84,7 @@ struct AddAlbumView: View {
                 }
             }
             .onAppear { isFieldFocused = true }
-            // Swiping the sheet away doesn't go through Cancel.
+            // Swiping the sheet away doesn't go through the X.
             .onDisappear { lookupTask?.cancel() }
             // Every line goes in the log file when the sheet appears, and
             // each line again whenever it changes.
@@ -85,7 +92,6 @@ struct AddAlbumView: View {
                 LogFile.writeChanges(from: old, to: new)
             }
         }
-        .presentationDetents([.medium, .large])
     }
 
     /// What the sheet shows, one line each, for the log file.
@@ -99,8 +105,8 @@ struct AddAlbumView: View {
 
     private func paste(_ providers: [NSItemProvider]) async {
         let urls = await SharedItemReader.urls(from: providers)
-        // Cancelling doesn't interrupt the clipboard read, so check afterwards
-        // whether this paste was cancelled during it.
+        // Canceling doesn't interrupt the clipboard read, so check afterward
+        // whether this paste was canceled during it.
         guard !Task.isCancelled else { return }
         guard let link = SharedItemReader.bestLink(in: urls) else {
             report("Copy a link to an album or song in Apple Music, and then tap Paste.")
@@ -118,13 +124,13 @@ struct AddAlbumView: View {
         }
         problem = nil
         isLooking = true
-        // Any paste still reading the clipboard is cancelled first, so the
+        // Any paste still reading the clipboard is canceled first, so the
         // lookup below is the only task that can save.
         lookupTask?.cancel()
         lookupTask = Task {
             defer { isLooking = false }
-            // Cancel can come after the lookup has answered, so every path
-            // checks first. A cancelled add saves nothing, not even a pending one.
+            // The X can come after the lookup has answered, so every path
+            // checks first. A canceled add saves nothing, not even a pending one.
             do {
                 let album = try await AlbumMetadataService().fetchAlbum(for: link)
                 guard !Task.isCancelled else { return }

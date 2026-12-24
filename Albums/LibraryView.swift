@@ -6,9 +6,12 @@ import SwiftUI
 /// Measurements are from iOS 26 and 27.2 screenshots of Music's two-column
 /// tiles on a 402 pt iPhone: 20 pt margins, a 12 pt gap between columns,
 /// 175 pt tiles with 7 pt continuous corners and no shadow, then title and
-/// artist in 13 pt on one line each. The 5 pt above the title and the 16 pt
-/// between rows come from the same screenshots, the 16 from a low-resolution
-/// one, as the design library's Music notes record.
+/// artist in 13 pt on one line each. The 6 pt above the title, the 3 pt
+/// between the title and the artist, and the 20 pt between rows put the
+/// lines where they are in the owner's iOS 27.2 screenshot of Music on an
+/// iPhone SE, as finding L1 of Albums' look audit of Dec 22, 2026, measured.
+/// No system value gives them. Footnote's leadings change only the room
+/// between the lines of one Text, and the title and the artist are two.
 ///
 /// Chosen, not measured: the adaptive columns' 150 and 240 pt bounds, so a
 /// 402 pt iPhone gets two 175 pt columns. Estimated: the grid's 4 pt at the
@@ -37,7 +40,7 @@ struct LibraryView: View {
                         .padding(.horizontal, 20)
                         .padding(.bottom, 12)
                 }
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
                     ForEach(albums) { album in
                         AlbumGridItem(
                             album: album,
@@ -146,7 +149,7 @@ struct LibraryView: View {
     private func emptyState(showing albums: [Album]) -> some View {
         if store.albums.isEmpty {
             ContentUnavailableView {
-                Label("No Albums Yet", systemImage: "square.stack")
+                Label("No Albums", systemImage: "square.stack")
             } description: {
                 Text("In Apple Music, tap Share on an album, and then tap Albums. To paste a link instead, tap Add Album.")
             } actions: {
@@ -180,7 +183,9 @@ private struct SharingUnavailableNotice: View {
     }
 }
 
-/// One grid item: artwork, then title and artist on a single line each.
+/// One grid item: artwork, then title and artist on a single line each. The
+/// outer stack's 6 pt above the title and the inner stack's 3 pt between the
+/// title and the artist are measured, as `LibraryView`'s comment says.
 struct AlbumGridCell: View {
     /// The grid loads covers at this size, and the long-press card uses it too.
     static let artworkPixelSize = 600
@@ -190,10 +195,10 @@ struct AlbumGridCell: View {
     var coverShown: ((Bool) -> Void)? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 6) {
             ArtworkView(album: album, pixelSize: Self.artworkPixelSize, cornerRadius: 7, coverShown: coverShown)
 
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 3) {
                     Text(album.displayTitle)
                         .lineLimit(1)
@@ -208,7 +213,6 @@ struct AlbumGridCell: View {
                     .foregroundStyle(.secondary)
             }
             .font(.footnote)
-            .padding(.top, 5)
         }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
