@@ -195,3 +195,9 @@ Ammy and Nuzzle's iPhone app have none of the four differences. Ammy's one sheet
 **The lab.** Run 51475296978 built the release on the lab branch look-release-lab, commit 8eb33f3, and photographed it in iOS 27.2 on the iPhone SE (3rd generation) and the 11-inch iPad Air (M4), in dark. In each of its first four attempts, GitHub didn't give one of the jobs a Mac, and the fifth passed. On the SE, each cell of the grid is 202.5 pt tall in place of 198.5, the second row starts at y 352.5 in place of 344.5 and the third at 575 in place of 559. The title is 6 pt under the cover, and the artist 3 pt under the title. Add Album's X and checkmark are 36 pt square, 20 pt from the screen's sides at y 40, and the sheet has no grabber. On the iPad, Add Album is 580 by 660 pt from y 91.5 with the keyboard up, and its X and checkmark are 14 pt from its sides. The empty library says "No Albums" on both. The audit's NOTES.md in the design library has the before and after pictures.
 
 The lab can't show the share extension's X while it looks an album up. The simulator gives Albums no App Group, and each share there ends in "Couldn't Add to Albums", as the audit found.
+
+## Dec 23, 2026: the site's pictures of 2026.12.23-dev
+
+Run 51496262802 of `listing-pictures.yml` took the nine pictures again from b412ed6, the release with the look audit's fixes. Each row of the grid in them is 8 pt taller, and they show the same 42 albums as before. GitHub gave five of the nine jobs no Mac on the run's first attempt, and they ran on its second.
+
+kaydenpmd/apps 7a9243c put them on the site with Nuzzle's new Windows picture. Cloudflare kept the old pictures under six of that push's ten new addresses, because the pictures and their addresses went up in one push, and kaydenpmd/apps c38ea4c gave all ten new addresses. The site puts new pictures up in one push and their addresses in the next since then (kaydenpmd/apps' HISTORY.md, "Dec 23, 2026: ten pictures got new addresses").
