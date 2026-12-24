@@ -30,16 +30,13 @@ struct ShareView: View {
                 .navigationTitle("Albums")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    if model.phase == .looking {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancel") { model.cancel() }
-                        }
-                    } else {
-                        // Apple's close button with its X, where Cancel was,
-                        // because the sheet has nothing left to save (HIG, Sheets).
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(role: .close) { model.done() }
-                        }
+                    // Apple's close button with its X in both phases, as
+                    // Calendar's New Event, Reminders' New List and Reminders'
+                    // own share extension have it in iOS 27.2 (finding L2 of
+                    // Albums' look audit). `closePressed()` says what it does
+                    // in each phase.
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(role: .close) { model.closePressed() }
                     }
                 }
         }

@@ -181,3 +181,15 @@ The global CLAUDE.md changed its rules for public-facing text, interface text, k
 - **The warning triangle** differs in all three apps, and the design library has no picture of Apple's own warnings in iOS 27, so it waits for a lab.
 
 Albums' text was checked against the new copying rule, and Albums' README, listing and release notes are its own words.
+
+## Dec 23, 2026: the look audit's fixes, and the card's E
+
+On Dec 23, 2026, the owner said yes to all of the look audit's changes in the Everything session: "first of all, do all the proposed look audit changes". The yes covers L1 to L4 with the fixes the audit's NOTES.md gives, the share extension's Cancel under L2 included, and the smaller E on the long-press card, commit 7791079 on the lab branch uniform-lab. The release puts them on 3a66233, which writes the signing date to the log. The E is a commit of its own, 3bbc693, and the four fixes are the commit after it.
+
+**The changes.** For L1, `AlbumGridCell`'s outer stack puts 6 pt above the title in place of 5 pt of padding, its inner stack puts 3 pt between the title and the artist in place of none, and `LibraryView`'s grid puts 20 pt between rows in place of 16. Each row is 8 pt taller. For L2, Add Album's Cancel and Add are `Button(role: .close)` and `Button(role: .confirm)`, and the share extension's bar has the X of `Button(role: .close)` in both phases. The X calls `ShareModel.closePressed()`, which cancels while the album is looked up and closes the sheet after. For L3, the empty library says "No Albums", and for L4, Add Album has no detents. The log says "Close pressed in Add Album" and "Done pressed in Add Album" for the X and the checkmark, and the share extension writes "Close pressed while the album was looked up" or "Close pressed". The comments the changes touched name the X where they named Cancel, and AddAlbumView.swift's comments have American spelling.
+
+**The checks.** SwiftUI Pro went over the diff and found nothing to change. Of /simplify's four reviewers, the ones for reuse and efficiency found nothing. The ones for simplification and depth both found the share extension's branch on the phase in the view, which called the model's `cancel()` or `done()`. The model's `closePressed()` holds the branch now, next to the phase it reads, and the two methods are gone. The simplification reviewer also found the 6 pt above the title given twice, as the outer stack's spacing of 0 and the inner stack's padding. It's the outer stack's spacing now, which lays out the same. Add Album's note on its size moved from under the sheet's closing brace to the view's doc comment.
+
+Ammy and Nuzzle's iPhone app have none of the four differences. Ammy's one sheet, the QR scanner, closes with the X at the system's own size, and its one Cancel is an alert's, which iOS draws as a word. Nuzzle's iPhone app has no sheet. L1 is about a grid, and their pages are lists. Their empty pages say "No History" and "No Entries".
+
+The lab can't show the share extension's X while it looks an album up. The simulator gives Albums no App Group, and each share there ends in "Couldn't Add to Albums", as the audit found.

@@ -129,7 +129,7 @@ struct AlbumMetadataService: Sendable {
             (data, response) = try await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 10))
         } catch {
             let elapsed = LogFile.milliseconds(since: started)
-            // The task was canceled, such as by Cancel in Add Album. URLSession
+            // The task was canceled, such as by the X in Add Album. URLSession
             // reports it as a URLError that would read as a failure worth asking
             // again for.
             if Task.isCancelled {
