@@ -160,8 +160,12 @@ struct LibraryView: View {
             } description: {
                 Text("In Apple Music, tap Share on an album, and then tap Albums. To paste a link instead, tap Add Album.")
             } actions: {
-                Button("Add Album") { isAddingAlbum = true }
-                    .buttonStyle(.borderedProminent)
+                Button {
+                    isAddingAlbum = true
+                } label: {
+                    Text("Add Album").prominentWords()
+                }
+                .buttonStyle(.borderedProminent)
             }
         } else if albums.isEmpty {
             // Only a search can hide every album.
