@@ -54,7 +54,9 @@ struct AddAlbumView: View {
                     Section {
                         // Touch and hold offers Copy (HIG, Labels).
                         Label(problem, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.secondary)
+                            // In a form's rows `.secondary` ignores Increase
+                            // Contrast, and this follows it.
+                            .foregroundStyle(Color.secondary)
                             .textSelection(.enabled)
                     }
                 }
