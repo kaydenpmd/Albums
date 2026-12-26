@@ -25,6 +25,10 @@ import os
 /// file need: the process after each stamp, O_APPEND, the App Group and
 /// `flush()`. Ammy's Ammy/LogFile.swift is another copy. A fix to one may
 /// belong in the others.
+///
+/// Log sharing (LogSharing.swift) gets every line that `write` takes, with
+/// its private values taken out, once the person has said it may. The share
+/// extension adds its lines to the same outbox, in the App Group container.
 enum LogFile {
     private static let maxBytes: UInt64 = 5 * 1024 * 1024
     private static let queue = DispatchQueue(label: "com.local.albums.log", qos: .utility)
@@ -36,24 +40,49 @@ enum LogFile {
     private static let process = Bundle.main.bundleURL.pathExtension == "appex" ? "extension" : "app"
     private static let systemLog = Logger(subsystem: "com.local.albums", category: process)
 
-    // These three are used on `queue` only.
+    // These are used on `queue` only.
     private static let stamp = DateFormatter(fixedFormat: "yyyy-MM-dd HH:mm:ss.SSS")
     private static var file: FileHandle?
     private static var syncPending = false
+    /// The lines that couldn't be written since the last one that could, and
+    /// why the last of them couldn't.
+    private static var lost = 0
+    private static var lostError: NSError?
 
     /// One line, stamped with `date`. The first call of a run puts the run's
-    /// first line in ahead of it.
-    static func write(_ text: String, at date: Date = .now) {
+    /// first line in ahead of it. Log sharing gets the line too, with its
+    /// private values taken out, so `message` is a `LogMessage`, which marks
+    /// them (LogMessage.swift).
+    static func write(_ message: LogMessage, at date: Date = .now) {
+        _ = header
+        enqueue(message.full, shared: LogSharing.isWriting ? message.shared : nil, at: date)
+        systemLog.notice("\(message.full, privacy: .public)")
+    }
+
+    /// A line for this log alone, which log sharing never gets: what log
+    /// sharing itself did, and what the person pressed on its page.
+    static func writeUnshared(_ text: String, at date: Date = .now) {
         _ = header
         enqueue(text, at: date)
         systemLog.notice("\(text, privacy: .public)")
+    }
+
+    /// Returns once every line written before the call is in the file. Log
+    /// sharing waits for it before it ends a background task. iOS may suspend
+    /// the app as soon as that task ends, and a line still on the queue would
+    /// then wait until the app runs again, or be lost if iOS ends the app
+    /// first.
+    static func waitUntilWritten() async {
+        await withCheckedContinuation { continuation in
+            queue.async { continuation.resume() }
+        }
     }
 
     /// Writes each line of `new` that differs from the same line of `old`,
     /// after "[screen]". A screen calls this from `onChange(of:initial:)` with
     /// `initial: true`. Its first call gets the first value as both, and then
     /// every line goes in.
-    static func writeChanges(from old: [String], to new: [String]) {
+    static func writeChanges(from old: [LogMessage], to new: [LogMessage]) {
         let first = old == new
         for (index, line) in new.enumerated() where first || index >= old.count || line != old[index] {
             write("[screen] \(line)")
@@ -90,16 +119,19 @@ enum LogFile {
                         try manager.removeItem(at: target)
                     }
                     try manager.copyItem(at: source, to: target)
-                    write("[app] copied \(source.lastPathComponent) to Documents")
+                    write("[app] copied \(source.lastPathComponent, privacy: .public) to Documents")
                 } catch {
-                    write("[app] couldn't copy \(source.lastPathComponent) to Documents. \(error.localizedDescription)")
+                    write("[app] couldn't copy \(source.lastPathComponent, privacy: .public) to Documents. \(error)")
                 }
             }
         }
     }
 
-    /// The first line of every run says what is running. Its own stamp says when.
+    /// The first line of every run says what is running. Its own stamp says
+    /// when. Log sharing's outbox is put in step with the setting first, so
+    /// it's there for the first line that goes to it.
     private static let header: Void = {
+        LogSharing.apply()
         let info = Bundle.main.infoDictionary ?? [:]
         let version = info["CFBundleShortVersionString"] as? String ?? "unknown"
         let commit = info["GitCommit"] as? String ?? "local"
@@ -114,9 +146,13 @@ enum LogFile {
         DateFormatter(fixedFormat: "'UTC'xxx").string(from: .now) + " " + TimeZone.current.identifier
     }
 
-    private static func enqueue(_ text: String, at date: Date) {
+    private static func enqueue(_ text: String, shared: String? = nil, at date: Date) {
         queue.async {
-            append(stamp.string(from: date) + "  " + process + "  " + text + "\n")
+            let stamped = stamp.string(from: date) + "  " + process + "  "
+            append(stamped + text + "\n")
+            if let shared {
+                LogSharing.add(stamped + shared)
+            }
         }
     }
 
@@ -125,6 +161,9 @@ enum LogFile {
         do {
             let handle = try file ?? openFile()
             file = handle
+            if lost > 0, let lostError {
+                try writeLost(lostError, to: handle)
+            }
             try handle.write(contentsOf: Data(line.utf8))
             synchronizeSoon()
             // Full. The next line opens the file again, and openFile moves a
@@ -134,8 +173,24 @@ enum LogFile {
             }
         } catch {
             // There is nowhere to report a log that can't be written. This
-            // line is lost, and the next one tries the file again.
+            // line is lost, and the next one tries the file again and says how
+            // many were lost, as Issun's LogFileWriter.cs does.
+            lost += 1
+            lostError = error as NSError
             closeFile()
+        }
+    }
+
+    /// The line that says how many lines before it couldn't be written, in
+    /// the words of Issun's log, with the last one's reason. Log sharing gets
+    /// the error's domain and code without its message, which can hold the
+    /// path of the app's folder. On `queue` only.
+    private static func writeLost(_ error: NSError, to handle: FileHandle) throws {
+        let note = stamp.string(from: .now) + "  " + process + "  [log] \(lost == 1 ? "1 line" : "\(lost) lines") before this one couldn't be written to this file: "
+        try handle.write(contentsOf: Data((note + error.localizedDescription + "\n").utf8))
+        lost = 0
+        if LogSharing.isWriting {
+            LogSharing.add(note + "\(error.domain) \(error.code)")
         }
     }
 
@@ -192,4 +247,17 @@ extension DateFormatter {
         locale = Locale(identifier: "en_US_POSIX")
         dateFormat = fixedFormat
     }
+}
+
+extension LogSharing {
+    /// Albums' part of log sharing. It keeps a number for its copy, as Ammy
+    /// does. The outbox and the copy's number are in the App Group, so the
+    /// share extension adds to the app's outbox under the same number.
+    static let app = App(
+        name: "Albums",
+        address: "albums/ios",
+        numbersItsCopy: true,
+        folder: { AppGroup.containerURL },
+        defaultsSuite: { AppGroup.identifier }
+    )
 }

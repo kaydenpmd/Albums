@@ -10,6 +10,10 @@ struct AlbumsApp: App {
         // ahead of this one, and the library's first read comes after it.
         LogFile.write("[app] started")
         SigningExpiry.log()
+        // Albums' page in the Settings app shows the version under Share App
+        // Analytics, because Albums' own screen has no rows. Settings.bundle
+        // can only read it from the app's defaults.
+        UserDefaults.standard.set(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String, forKey: "Version")
         // The listing's pictures show albums from Apple's catalog in a library of their own (DemoLibrary).
         _store = State(initialValue: AlbumStore(fileURL: DemoLibrary.makeFile() ?? AlbumStore.defaultFileURL))
     }
@@ -18,10 +22,14 @@ struct AlbumsApp: App {
         WindowGroup {
             LibraryView()
                 .environment(store)
+                .appAnalyticsPage()
         }
         .onChange(of: scenePhase) { _, phase in
             // ScenePhase's own case names: active, inactive and background.
             LogFile.write("[app] \(phase)")
+            // Log sharing sends when Albums comes to the front and when it
+            // leaves the screen, at most once an hour.
+            if phase != .inactive { LogSharing.sendIfDue() }
             if phase == .background {
                 LogFile.copyToDocuments()
             }

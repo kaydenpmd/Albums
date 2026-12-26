@@ -67,7 +67,7 @@ final class AlbumStore {
             list.removeAll { $0.isPending && songIDs.contains($0.id) }
         }
         // A write that fails throws above, and LibraryFile logs it.
-        LogFile.write("[library] \(action) \(album.logName)")
+        LogFile.write("[library] \(action, privacy: .public) \(album.logName)")
         return outcome
     }
 
@@ -100,7 +100,7 @@ final class AlbumStore {
                 return
             } catch {
                 // It waits for the next activation or refresh.
-                LogFile.write("[library] \(pending.logName) is still waiting for details: \(error.localizedDescription)")
+                LogFile.write("[library] \(pending.logName) is still waiting for details: \(error)")
                 continue
             }
             LogFile.write("[library] looked up \(pending.id) and found \(fetched.logName)")
@@ -161,7 +161,7 @@ enum LibraryFile {
         }
         if let coordinationError {
             // Coordination failed, so the accessor never ran. Read the file without it.
-            LogFile.write("[library] couldn't coordinate reading the library, so reading it without coordination: \(coordinationError.description)")
+            LogFile.write("[library] couldn't coordinate reading the library, so reading it without coordination: \(coordinationError)")
             result = decode(at: url)
         }
         return result
@@ -179,7 +179,8 @@ enum LibraryFile {
             return try result.get()
         }
         // Coordination failed, so the accessor never ran. Change the file without it.
-        LogFile.write("[library] couldn't coordinate writing the library, so writing it without coordination: \(coordinationError?.description ?? "no error given")")
+        let given: LogMessage = coordinationError.map { "\($0)" } ?? "no error given"
+        LogFile.write("[library] couldn't coordinate writing the library, so writing it without coordination: \(given)")
         return try apply(change, at: url)
     }
 
@@ -197,7 +198,7 @@ enum LibraryFile {
         } catch {
             // No file yet is an empty library. Anything else is worth a line.
             if (error as? CocoaError)?.code != .fileReadNoSuchFile {
-                LogFile.write("[library] couldn't read \(url.lastPathComponent): \(error.localizedDescription)")
+                LogFile.write("[library] couldn't read \(url.lastPathComponent, privacy: .public): \(error)")
             }
             return []
         }
@@ -210,9 +211,9 @@ enum LibraryFile {
                 .appending(path: "Library-unreadable-\(Int(Date.now.timeIntervalSince1970)).json")
             do {
                 try FileManager.default.moveItem(at: url, to: backup)
-                LogFile.write("[library] couldn't decode \(url.lastPathComponent), so it was moved to \(backup.lastPathComponent): \(error)")
+                LogFile.write("[library] couldn't decode \(url.lastPathComponent, privacy: .public), so it was moved to \(backup.lastPathComponent, privacy: .public): \(error)")
             } catch let moveError {
-                LogFile.write("[library] couldn't decode \(url.lastPathComponent): \(error). It couldn't be moved aside either: \(moveError.localizedDescription)")
+                LogFile.write("[library] couldn't decode \(url.lastPathComponent, privacy: .public): \(error). It couldn't be moved aside either: \(moveError)")
             }
             return []
         }
