@@ -20,9 +20,11 @@ struct AddAlbumView: View {
         NavigationStack {
             Form {
                 Section {
-                    // The label is what VoiceOver calls the field, and the
-                    // prompt shows the format (HIG, Writing).
+                    // The prompt shows the format (HIG, Writing). VoiceOver
+                    // calls the field by its label, which the title alone
+                    // doesn't give it beside a prompt (iOS 27.2).
                     TextField("Link", text: $text, prompt: Text("music.apple.com/…"))
+                        .accessibilityLabel("Link")
                         .keyboardType(.URL)
                         .textContentType(.URL)
                         .textInputAutocapitalization(.never)
