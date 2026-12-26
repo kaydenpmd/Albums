@@ -13,6 +13,11 @@ import SwiftUI
 /// No system value gives them. Footnote's leadings change only the room
 /// between the lines of one Text, and the title and the artist are two.
 ///
+/// At the accessibility text sizes the columns are twice as wide, which makes
+/// one on an iPhone, and titles and artists take as many lines as they need.
+/// Apple's Human Interface Guidelines, Typography, ask for fewer columns at
+/// large text sizes, so that text isn't cut off.
+///
 /// Chosen, not measured: the adaptive columns' 150 and 240 pt bounds, so a
 /// 402 pt iPhone gets two 175 pt columns. Estimated: the grid's 4 pt at the
 /// top and 24 pt at the bottom, and the 3 pt between a title and its
@@ -20,14 +25,16 @@ import SwiftUI
 struct LibraryView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("librarySort") private var sort: LibrarySort = .recentlyAdded
     @State private var searchText = ""
     @State private var isAddingAlbum = false
     @State private var albumPendingDeletion: Album?
 
-    private let columns = [
-        GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 12, alignment: .top),
-    ]
+    private var columns: [GridItem] {
+        let scale: CGFloat = typeSize.isAccessibilitySize ? 2 : 1
+        return [GridItem(.adaptive(minimum: 150 * scale, maximum: 240 * scale), spacing: 12, alignment: .top)]
+    }
 
     var body: some View {
         // The albums are filtered and sorted once, for the grid, the empty
@@ -183,9 +190,10 @@ private struct SharingUnavailableNotice: View {
     }
 }
 
-/// One grid item: artwork, then title and artist on a single line each. The
-/// outer stack's 6 pt above the title and the inner stack's 3 pt between the
-/// title and the artist are measured, as `LibraryView`'s comment says.
+/// One grid item: artwork, then title and artist on a single line each, or on
+/// as many as they need at the accessibility text sizes. The outer stack's 6 pt
+/// above the title and the inner stack's 3 pt between the title and the artist
+/// are measured, as `LibraryView`'s comment says.
 struct AlbumGridCell: View {
     /// The grid loads covers at this size, and the long-press card uses it too.
     static let artworkPixelSize = 600
@@ -194,27 +202,41 @@ struct AlbumGridCell: View {
     /// Told whether the cover shows, for the listing's pictures only (ArtworkView).
     var coverShown: ((Bool) -> Void)? = nil
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ArtworkView(album: album, pixelSize: Self.artworkPixelSize, cornerRadius: 7, coverShown: coverShown)
 
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 3) {
-                    Text(album.displayTitle)
-                        .lineLimit(1)
-                    if album.isExplicit {
-                        ExplicitBadge()
-                    }
-                }
-                .foregroundStyle(album.isPending ? .secondary : .primary)
+                title
+                    .foregroundStyle(album.isPending ? .secondary : .primary)
 
                 Text(album.displayArtist)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .foregroundStyle(.secondary)
             }
             .font(.footnote)
         }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
+    }
+
+    /// On one line the E stays in view when the title is cut off. On several
+    /// it's after the title's last word.
+    @ViewBuilder
+    private var title: some View {
+        if typeSize.isAccessibilitySize {
+            album.titleWithBadge
+                .imageScale(.small)
+        } else {
+            HStack(spacing: 3) {
+                Text(album.displayTitle)
+                    .lineLimit(1)
+                if album.isExplicit {
+                    ExplicitBadge()
+                }
+            }
+        }
     }
 }
