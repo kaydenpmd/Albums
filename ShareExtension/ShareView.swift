@@ -107,15 +107,27 @@ struct ShareView: View {
 /// CLAUDE.md says, and the 10 pt corners match the design library's estimate
 /// of about 10 pt for Music's album page on iOS 26.4. The 20, 2 and 24 pt
 /// gaps have no reference, and no system value exists for them.
+///
+/// At the largest text sizes the card is taller than the sheet. The cover is
+/// then half as wide, so that the status is on screen before the sheet closes,
+/// and where even that is too tall, the card scrolls.
 private struct SavedAlbumCard: View {
     let album: Album
     let status: String
     let symbol: String
 
     var body: some View {
+        ViewThatFits(in: .vertical) {
+            card(coverWidth: 220)
+            card(coverWidth: 110)
+            ScrollView { card(coverWidth: 110) }
+        }
+    }
+
+    private func card(coverWidth: CGFloat) -> some View {
         VStack(spacing: 0) {
             ArtworkView(album: album, pixelSize: ArtworkLoader.storedPixelSize, cornerRadius: 10)
-                .frame(width: 220)
+                .frame(width: coverWidth)
 
             Text(album.displayTitle)
                 .font(.title3.weight(.semibold))
