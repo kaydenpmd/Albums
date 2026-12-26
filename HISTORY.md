@@ -201,3 +201,14 @@ The lab can't show the share extension's X while it looks an album up. The simul
 Run 51496262802 of `listing-pictures.yml` took the nine pictures again from b412ed6, the release with the look audit's fixes. Each row of the grid in them is 8 pt taller, and they show the same 42 albums as before. GitHub gave five of the nine jobs no Mac on the run's first attempt, and they ran on its second.
 
 kaydenpmd/apps 7a9243c put them on the site with Nuzzle's new Windows picture. Cloudflare kept the old pictures under six of that push's ten new addresses, because the pictures and their addresses went up in one push, and kaydenpmd/apps c38ea4c gave all ten new addresses. The site puts new pictures up in one push and their addresses in the next since then (kaydenpmd/apps' HISTORY.md, "Dec 23, 2026: ten pictures got new addresses").
+
+## Dec 26, 2026: larger text, more contrast and VoiceOver
+
+The owner asked for an Accessibility section on each app's page on apps.kaydenpmd.net, which may name only what an app does by Apple's own criteria. So Claude tested Ammy, Albums and Nuzzle in iOS 27.2 simulators, on branches of kaydenpmd/Ammy whose names start with `accessibility`.
+
+- **Larger Text.** The grid kept two columns at every size, so titles were cut after a few letters at the largest ones. The share extension's card was taller than its sheet there, and the line that says the album was added was off the screen when the sheet closed by itself.
+- **Sufficient Contrast.** With Increase Contrast on, the gray line under a link that didn't work kept its usual gray, the words on Add Album were white on a light blue, 2.2 to 1, and the Paste button had 2.9 to 1 in dark mode. A darker tint didn't help Paste, because iOS lightened it again, so the button takes light mode's colors there (run 51978729151 measured 4.57).
+- **VoiceOver**, driven by the test service that Xcode 27 has for it, read every screen, added, found and sorted albums, and opened the menu of one, on an iPhone SE and an iPad (run 51987190842). It read the card's chevron as Forward. It also says a placeholder where the card's title has its E, which isn't fixed yet.
+- Dark Interface, Differentiate Without Color Alone and Reduced Motion passed as they were. Voice Control doesn't run in a simulator, so nobody has tested it.
+
+The owner said yes to the release at 1:04 PM. GitHub dropped the first build, which had waited 15 minutes for a Mac, and 2026.12.26-dev (9a20fac) was out at 1:28 PM.
