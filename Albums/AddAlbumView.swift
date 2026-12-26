@@ -18,17 +18,6 @@ struct AddAlbumView: View {
     @State private var lookupTask: Task<Void, Never>?
     @FocusState private var isFieldFocused: Bool
 
-    /// iOS draws the Paste button's word white on every blue. With Increase
-    /// Contrast on, dark mode's blue is a light one, where the word has 2.9 to
-    /// 1 (iOS 27.2). Light mode's blue for that setting gives it 4.5.
-    private var pasteTint: Color? {
-        guard colorScheme == .dark, contrast == .increased else { return nil }
-        return Color(uiColor: .systemBlue.resolvedColor(with: UITraitCollection {
-            $0.userInterfaceStyle = .light
-            $0.accessibilityContrast = .high
-        }))
-    }
-
     var body: some View {
         NavigationStack {
             Form {
@@ -58,7 +47,12 @@ struct AddAlbumView: View {
                     }
                     .labelStyle(.titleAndIcon)
                     .buttonBorderShape(.capsule)
-                    .tint(pasteTint)
+                    // iOS draws the button's word white on every blue. With
+                    // Increase Contrast on, dark mode's blue is a light one,
+                    // where the word has 2.9 to 1. Light mode's button for that
+                    // setting has 4.6 (iOS 27.2). iOS lightens a tint's color
+                    // there, so a darker tint doesn't help.
+                    .environment(\.colorScheme, contrast == .increased ? .light : colorScheme)
                     .disabled(isLooking)
                 } footer: {
                     Text("Paste a link to an album or song. In Apple Music, tap Share, and then tap Copy.")
