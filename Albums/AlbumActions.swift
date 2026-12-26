@@ -43,12 +43,16 @@ struct AlbumMenuPreview: View {
             Image(systemName: "chevron.forward")
                 .font(.body)
                 .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
         }
         .padding(.vertical, 16)
         .padding(.leading, 16)
         .padding(.trailing, 12)
         .frame(width: Self.width)
         .background(Color(.secondarySystemGroupedBackground))
+        // VoiceOver reads the card in one piece, as it reads the album in the
+        // grid. It read the ">" as "Forward" (iOS 27.2).
+        .accessibilityElement(children: .combine)
     }
 }
 
