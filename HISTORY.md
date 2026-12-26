@@ -229,3 +229,12 @@ LogSharing.swift, the file Ammy and Nuzzle share, got three fixes the same day. 
 Run 51496262802 of `listing-pictures.yml` took the nine pictures again from b412ed6, the release with the look audit's fixes. Each row of the grid in them is 8 pt taller, and they show the same 42 albums as before. GitHub gave five of the nine jobs no Mac on the run's first attempt, and they ran on its second.
 
 kaydenpmd/apps 7a9243c put them on the site with Nuzzle's new Windows picture. Cloudflare kept the old pictures under six of that push's ten new addresses, because the pictures and their addresses went up in one push, and kaydenpmd/apps c38ea4c gave all ten new addresses. The site puts new pictures up in one push and their addresses in the next since then (kaydenpmd/apps' HISTORY.md, "Dec 23, 2026: ten pictures got new addresses").
+
+## Dec 26, 2026: App Analytics, with the owner's words and the switch's
+
+The owner settled the wording of the page that asks about log sharing, and of its switch, for all three iPhone apps. Ammy's HISTORY.md of that day has the owner's words and how the page was built. Albums has it on the branch `app-analytics`, which is main with the work of `log-sharing` in one commit (9a2e297), and `log-sharing` stays as it was at 7487c5f.
+
+- **The page** says "Help Kayden improve Albums by choosing to share app activity and errors with him. You can change your decision later in Settings." `AppAnalyticsPage.swift` and `BlurStart.swift` are new here, the same files as in Ammy and Nuzzle.
+- **The switch** was on Albums' page in the Settings app already. It's "Share App Analytics" now, with a gray line under it, and Version has a group of its own.
+
+**Seen in simulators** with Ammy and Nuzzle, on an iPhone SE, an iPhone 18 Pro and an iPad Air 11-inch with iOS 27.2 (runs 51914681411 and 51924461146 in kaydenpmd/Ammy). The page came first. The switch was on after Share with Kayden, turning it off deleted the outbox, and the page didn't come again. Nothing is released.

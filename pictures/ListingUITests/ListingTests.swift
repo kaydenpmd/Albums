@@ -123,7 +123,7 @@ final class ListingTests: XCTestCase {
             return
         }
         let app = XCUIApplication(bundleIdentifier: Self.albums)
-        // -ShareLog NO answers the log sharing page, so the page stays away
+        // -ShareLog NO answers the App Analytics page, so the page stays away
         // and the simulator sends no log.
         app.launchArguments = ["-demoAlbumIDs", ids, "-ShareLog", "NO"]
         app.launch()
