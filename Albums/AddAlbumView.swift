@@ -9,12 +9,25 @@ import UniformTypeIdentifiers
 struct AddAlbumView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var text = ""
     @State private var isLooking = false
     @State private var problem: String?
     /// The paste or lookup in progress, canceled with the sheet so a closed sheet can't still save.
     @State private var lookupTask: Task<Void, Never>?
     @FocusState private var isFieldFocused: Bool
+
+    /// iOS draws the Paste button's word white on every blue. With Increase
+    /// Contrast on, dark mode's blue is a light one, where the word has 2.9 to
+    /// 1 (iOS 27.2). Light mode's blue for that setting gives it 4.5.
+    private var pasteTint: Color? {
+        guard colorScheme == .dark, contrast == .increased else { return nil }
+        return Color(uiColor: .systemBlue.resolvedColor(with: UITraitCollection {
+            $0.userInterfaceStyle = .light
+            $0.accessibilityContrast = .high
+        }))
+    }
 
     var body: some View {
         NavigationStack {
@@ -45,6 +58,7 @@ struct AddAlbumView: View {
                     }
                     .labelStyle(.titleAndIcon)
                     .buttonBorderShape(.capsule)
+                    .tint(pasteTint)
                     .disabled(isLooking)
                 } footer: {
                     Text("Paste a link to an album or song. In Apple Music, tap Share, and then tap Copy.")
