@@ -9,6 +9,8 @@ import UniformTypeIdentifiers
 struct AddAlbumView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var text = ""
     @State private var isLooking = false
     @State private var problem: String?
@@ -20,9 +22,11 @@ struct AddAlbumView: View {
         NavigationStack {
             Form {
                 Section {
-                    // The label is what VoiceOver calls the field, and the
-                    // prompt shows the format (HIG, Writing).
+                    // The prompt shows the format (HIG, Writing). VoiceOver
+                    // calls the field by its label, which the title alone
+                    // doesn't give it beside a prompt (iOS 27.2).
                     TextField("Link", text: $text, prompt: Text("music.apple.com/…"))
+                        .accessibilityLabel("Link")
                         .keyboardType(.URL)
                         .textContentType(.URL)
                         .textInputAutocapitalization(.never)
@@ -43,6 +47,12 @@ struct AddAlbumView: View {
                     }
                     .labelStyle(.titleAndIcon)
                     .buttonBorderShape(.capsule)
+                    // iOS draws the button's word white on every blue. With
+                    // Increase Contrast on, dark mode's blue is a light one,
+                    // where the word has 2.9 to 1. Light mode's button for that
+                    // setting has 4.6 (iOS 27.2). iOS lightens a tint's color
+                    // there, so a darker tint doesn't help.
+                    .environment(\.colorScheme, contrast == .increased ? .light : colorScheme)
                     .disabled(isLooking)
                 } footer: {
                     Text("Paste a link to an album or song. In Apple Music, tap Share, and then tap Copy.")
@@ -52,7 +62,9 @@ struct AddAlbumView: View {
                     Section {
                         // Touch and hold offers Copy (HIG, Labels).
                         Label(problem, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.secondary)
+                            // In a form's rows `.secondary` ignores Increase
+                            // Contrast, and this follows it.
+                            .foregroundStyle(Color.secondary)
                             .textSelection(.enabled)
                     }
                 }
