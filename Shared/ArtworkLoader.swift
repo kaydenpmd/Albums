@@ -98,7 +98,7 @@ final class ArtworkLoader {
             LogFile.write("[artwork] downloaded the \(storedSize) px cover of \(album.logName) in \(LogFile.milliseconds(since: started)) ms, \(data.count) bytes")
             return file
         } catch {
-            LogFile.write("[artwork] couldn't download or save the \(storedSize) px cover of \(album.logName) after \(LogFile.milliseconds(since: started)) ms: \(error.localizedDescription)")
+            LogFile.write("[artwork] couldn't download or save the \(storedSize) px cover of \(album.logName) after \(LogFile.milliseconds(since: started)) ms: \(error)")
             return nil
         }
     }

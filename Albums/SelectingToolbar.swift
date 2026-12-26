@@ -77,7 +77,7 @@ struct SelectingToolbar: ToolbarContent {
 
     /// Only for the albums on the page. What a search hides stays as it is.
     private func chooseAllOrNone() {
-        LogFile.write("[screen] \(areAllChosen ? "Deselect All" : "Select All") pressed")
+        LogFile.write("[screen] \(areAllChosen ? "Deselect All" : "Select All", privacy: .public) pressed")
         let ids = shown.map(\.id)
         if areAllChosen {
             selection?.subtract(ids)

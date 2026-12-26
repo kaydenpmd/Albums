@@ -34,7 +34,7 @@ final class ShareModel {
 
         // Logged because what each app passes to a share extension isn't documented
         // anywhere; this line is the record of what actually arrived.
-        LogFile.write("[share] shared \(providers.count) item(s) of type \(SharedItemReader.types(of: providers)), and \(texts.count) post text(s)")
+        LogFile.write("[share] shared \(providers.count) item(s) of type \(typeIdentifiers: SharedItemReader.types(of: providers)), and \(texts.count) post text(s)")
 
         guard AppGroup.isShared else {
             LogFile.write("[share] share extension has no app group; refusing to save into a library the app can't see")
@@ -76,7 +76,7 @@ final class ShareModel {
             finish()
         } catch let error as AlbumMetadataService.LookupError where error.isRetryable {
             guard !isFinished else { return }
-            LogFile.write("[share] saving \(link.url.absoluteString) without details: \(error.localizedDescription)")
+            LogFile.write("[share] saving \(link.url.absoluteString) without details: \(error)")
             do {
                 try store.add(.pending(for: link))
                 // No timer here. The sheet has two sentences to read, and it
@@ -119,14 +119,14 @@ final class ShareModel {
             let delay = Duration.seconds(1.4)
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
-            close(with: onFinish, because: "closing on its own, \(delay) after the result")
+            close(with: onFinish, because: "closing on its own, \(delay, privacy: .public) after the result")
         }
     }
 
     /// Closes the extension once, by the close button or the timer, whichever
     /// comes first. The log line is on disk before the extension closes,
     /// because iOS can end the extension's process soon after.
-    private func close(with handler: () -> Void, because reason: String) {
+    private func close(with handler: () -> Void, because reason: LogMessage) {
         guard !isFinished else { return }
         isFinished = true
         finishTask?.cancel()

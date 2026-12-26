@@ -142,19 +142,21 @@ struct LibraryView: View {
 
     /// What the screen shows and what was asked of it, one line each, for
     /// the log file.
-    private func recorded(showing albums: [Album], chosen: [Album]) -> [String] {
+    private func recorded(showing albums: [Album], chosen: [Album]) -> [LogMessage] {
         [
             "Albums = \(store.albums.count)",
             "Waiting for details = \(store.albums.count(where: \.isPending))",
             "Shown = \(albums.count)",
-            "Sort = \(sort.label)",
+            "Sort = \(sort.label, privacy: .public)",
             "Search = \(searchText)",
-            "Search field = \(isSearchFocused ? "typing" : "")",
-            "App Group notice = \(showsSharingNotice ? "True" : "False")",
-            "Add Album = \(isAddingAlbum ? "True" : "False")",
-            "Selecting = \(selection == nil ? "False" : "True")",
+            "Search field = \(isSearchFocused ? "typing" : "", privacy: .public)",
+            "App Group notice = \(showsSharingNotice ? "True" : "False", privacy: .public)",
+            "Add Album = \(isAddingAlbum ? "True" : "False", privacy: .public)",
+            "Selecting = \(selection == nil ? "False" : "True", privacy: .public)",
             "Chosen = \(chosen.count)",
-            "Delete question = \(albumPendingDeletion?.logName ?? (isAskingToDeleteChosen ? "the chosen albums" : ""))",
+            isAskingToDeleteChosen
+                ? "Delete question = the chosen albums"
+                : "Delete question = \(albumPendingDeletion?.logName ?? "")",
         ]
     }
 
@@ -166,7 +168,7 @@ struct LibraryView: View {
     /// Opens the album's link, which iOS hands to Apple Music.
     private func openAlbum(_ album: Album) {
         openURL(album.url) { accepted in
-            LogFile.write("[screen] \(accepted ? "opened" : "couldn't open") \(album.logName) in Apple Music")
+            LogFile.write("[screen] \(accepted ? "opened" : "couldn't open", privacy: .public) \(album.logName) in Apple Music")
         }
     }
 
@@ -188,7 +190,7 @@ struct LibraryView: View {
     /// Chooses an album, or leaves it out again.
     private func choose(_ album: Album) {
         selection?.formSymmetricDifference([album.id])
-        LogFile.write("[screen] \(selection?.contains(album.id) == true ? "chose" : "left out") \(album.logName)")
+        LogFile.write("[screen] \(selection?.contains(album.id) == true ? "chose" : "left out", privacy: .public) \(album.logName)")
     }
 
     /// The search text as searched: a lone space searches for nothing.

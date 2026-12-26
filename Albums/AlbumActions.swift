@@ -111,7 +111,7 @@ extension View {
         let answer = one == nil ? "Delete \(albums.count) Albums" : "Delete Album"
         return confirmationDialog(question, isPresented: isPresented, titleVisibility: .visible) {
             Button(answer, role: .destructive) {
-                LogFile.write("[screen] \(answer) pressed")
+                LogFile.write("[screen] \(answer, privacy: .public) pressed")
                 // A delete that can't be written leaves the albums in the grid.
                 // LibraryFile logs why.
                 try? withAnimation {

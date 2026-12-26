@@ -98,7 +98,7 @@ struct AlbumMetadataService: Sendable {
                 if accept(items) { return items }
                 LogFile.write("[lookup] id \(id) not in the catalog for country \(country ?? "(none)")")
             } catch let error as LookupError {
-                LogFile.write("[lookup] id \(id) for country \(country ?? "(none)") failed: \(error.localizedDescription)")
+                LogFile.write("[lookup] id \(id) for country \(country ?? "(none)") failed: \(error)")
                 // With no connection, the lookup fails in every country; don't spend three timeouts finding that out.
                 if case .offline = error { throw error }
                 if error.isRetryable { retryable = error }
@@ -121,7 +121,7 @@ struct AlbumMetadataService: Sendable {
             throw LookupError.failed("couldn't build the lookup URL")
         }
 
-        let subject = "[lookup] id \(id) for country \(country ?? "(none)")"
+        let subject: LogMessage = "[lookup] id \(id) for country \(country ?? "(none)")"
         let started = ContinuousClock.now
         let data: Data
         let response: URLResponse
@@ -136,7 +136,7 @@ struct AlbumMetadataService: Sendable {
                 LogFile.write("\(subject) canceled after \(elapsed) ms")
                 throw CancellationError()
             }
-            LogFile.write("\(subject) got no answer in \(elapsed) ms: \(error.localizedDescription)")
+            LogFile.write("\(subject) got no answer in \(elapsed) ms: \(error)")
             if error.isConnectivityProblem { throw LookupError.offline }
             throw LookupError.failed(error.localizedDescription)
         }
