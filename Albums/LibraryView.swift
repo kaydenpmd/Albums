@@ -19,27 +19,48 @@ import SwiftUI
 /// large text sizes, so that text isn't cut off.
 ///
 /// Chosen, not measured: the adaptive columns' 150 and 240 pt bounds, so a
-/// 402 pt iPhone gets two 175 pt columns. Estimated: the grid's 4 pt at the
-/// top and 24 pt at the bottom, and the 3 pt between a title and its
-/// explicit badge. No system value exists for any of them.
+/// 402 pt iPhone gets two 175 pt columns. A screen too narrow for two of
+/// 150 pt has two that share its width, as an iPhone SE's 320 pt with Display
+/// Zoom on does. Estimated: the grid's 4 pt at the top and 24 pt at the
+/// bottom, and the 3 pt between a title and its explicit badge. No system
+/// value exists for any of them.
 struct LibraryView: View {
     @Environment(AlbumStore.self) private var store
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var widthClass
+    @Environment(\.displayScale) private var displayScale
     @AppStorage("librarySort") private var sort: LibrarySort = .recentlyAdded
     @State private var searchText = ""
+    @FocusState private var isSearchFocused: Bool
     @State private var isAddingAlbum = false
     @State private var albumPendingDeletion: Album?
+    /// The IDs of the chosen albums while the library selects, or nil while it
+    /// doesn't. An album that a search hides stays chosen.
+    @State private var selection: Set<Album.ID>?
+    @State private var isAskingToDeleteChosen = false
+    /// The width the columns share, up to the 312 pt of two that are 150 pt
+    /// wide and the gap between them. A wider screen has the usual columns.
+    @State private var columnRoom: CGFloat = 312
 
     private var columns: [GridItem] {
-        let scale: CGFloat = typeSize.isAccessibilitySize ? 2 : 1
-        return [GridItem(.adaptive(minimum: 150 * scale, maximum: 240 * scale), spacing: 12, alignment: .top)]
+        let isLarge = typeSize.isAccessibilitySize
+        let minimum = isLarge ? min(300, columnRoom) : ((columnRoom - 12) / 2).rounded(.down)
+        return [GridItem(.adaptive(minimum: minimum, maximum: isLarge ? 480 : 240), spacing: 12, alignment: .top)]
+    }
+
+    /// The pixels a cover is loaded at, for the grid and for the card above an
+    /// album's menu. At the accessibility text sizes a column is up to 480 pt
+    /// wide in a wide window and about 350 pt on an iPhone.
+    private var coverPixelSize: Int {
+        typeSize.isAccessibilitySize ? Int((widthClass == .regular ? 480 : 350) * displayScale) : 600
     }
 
     var body: some View {
         // The albums are filtered and sorted once, for the grid, the empty
-        // state and the log.
+        // state, the bars and the log.
         let albums = visibleAlbums
+        let chosen = chosenAlbums
         NavigationStack {
             ScrollView {
                 if showsSharingNotice {
@@ -51,51 +72,89 @@ struct LibraryView: View {
                     ForEach(albums) { album in
                         AlbumGridItem(
                             album: album,
+                            coverPixelSize: coverPixelSize,
+                            isChosen: selection?.contains(album.id),
+                            choose: { choose(album) },
                             open: { openAlbum(album) },
                             delete: { albumPendingDeletion = album }
                         )
+                        .confirmDeletion(of: [album], isPresented: isAsking(about: album), in: store)
                     }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 4)
                 .padding(.bottom, 24)
             }
-            .navigationTitle("Albums")
-            // In the drawer under the large title, where Music keeps "Find in
-            // Albums"; iOS 26's default on iPhone is a bar at the bottom.
-            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Find in Albums")
+            // The page's width less the grid's 20 pt margins. A page that isn't
+            // laid out yet has no width.
+            .onGeometryChange(for: CGFloat.self) { min($0.size.width - 40, 312) } action: { room in
+                if room > 0 { columnRoom = room }
+            }
+            .navigationTitle(selection == nil ? "Albums" : SelectingToolbar.title(choosing: chosen.count, isWide: widthClass == .regular))
+            .searchable(text: $searchText, placement: searchPlacement, prompt: "Find in Albums")
+            .searchFocused($isSearchFocused)
+            .focusedSceneValue(\.isAddingAlbum, isAddingAlbum || selection != nil ? nil : $isAddingAlbum)
+            .focusedSceneValue(\.isSearchFocused, isAddingAlbum ? nil : $isSearchFocused)
             .refreshable {
                 LogFile.write("[screen] pulled to refresh")
                 store.reload()
                 await store.resolvePendingAlbums()
             }
-            .toolbar { toolbarContent }
+            .toolbar {
+                if selection == nil {
+                    toolbarContent
+                } else {
+                    SelectingToolbar(
+                        shown: albums,
+                        chosen: chosen,
+                        isWide: widthClass == .regular,
+                        selection: $selection,
+                        isAskingToDelete: $isAskingToDeleteChosen,
+                        store: store
+                    )
+                }
+            }
             .overlay { emptyState(showing: albums) }
             .sheet(isPresented: $isAddingAlbum) {
                 AddAlbumView()
                     .environment(store)
             }
-            .confirmDeletion(of: $albumPendingDeletion, in: store)
+            // An empty library has nothing to select. The last album can go
+            // through its own menu too.
+            .onChange(of: store.albums.isEmpty) { _, isEmpty in
+                if isEmpty { selection = nil }
+            }
             // Every line goes in the log file when the screen appears, and
             // each line again whenever it changes.
-            .onChange(of: recorded(showing: albums), initial: true) { old, new in
+            .onChange(of: recorded(showing: albums, chosen: chosen), initial: true) { old, new in
                 LogFile.writeChanges(from: old, to: new)
             }
         }
     }
 
+    /// In the drawer under the large title, where Music keeps "Find in Albums"
+    /// on an iPhone; iOS 26's default there is a bar at the bottom. In a wide
+    /// window on an iPad it's in the bar, as Apple's Human Interface
+    /// Guidelines, Search fields, ask.
+    private var searchPlacement: SearchFieldPlacement {
+        widthClass == .regular ? .toolbar : .navigationBarDrawer(displayMode: .automatic)
+    }
+
     /// What the screen shows and what was asked of it, one line each, for
     /// the log file.
-    private func recorded(showing albums: [Album]) -> [String] {
+    private func recorded(showing albums: [Album], chosen: [Album]) -> [String] {
         [
             "Albums = \(store.albums.count)",
             "Waiting for details = \(store.albums.count(where: \.isPending))",
             "Shown = \(albums.count)",
             "Sort = \(sort.label)",
             "Search = \(searchText)",
+            "Search field = \(isSearchFocused ? "typing" : "")",
             "App Group notice = \(showsSharingNotice ? "True" : "False")",
             "Add Album = \(isAddingAlbum ? "True" : "False")",
-            "Delete question = \(albumPendingDeletion?.logName ?? "")",
+            "Selecting = \(selection == nil ? "False" : "True")",
+            "Chosen = \(chosen.count)",
+            "Delete question = \(albumPendingDeletion?.logName ?? (isAskingToDeleteChosen ? "the chosen albums" : ""))",
         ]
     }
 
@@ -109,6 +168,27 @@ struct LibraryView: View {
         openURL(album.url) { accepted in
             LogFile.write("[screen] \(accepted ? "opened" : "couldn't open") \(album.logName) in Apple Music")
         }
+    }
+
+    /// Whether the question before a delete is about this one album.
+    private func isAsking(about album: Album) -> Binding<Bool> {
+        Binding {
+            albumPendingDeletion?.id == album.id
+        } set: { isAsking in
+            if !isAsking { albumPendingDeletion = nil }
+        }
+    }
+
+    /// The chosen albums, in the grid's order.
+    private var chosenAlbums: [Album] {
+        guard let selection else { return [] }
+        return sort.sorted(store.albums.filter { selection.contains($0.id) })
+    }
+
+    /// Chooses an album, or leaves it out again.
+    private func choose(_ album: Album) {
+        selection?.formSymmetricDifference([album.id])
+        LogFile.write("[screen] \(selection?.contains(album.id) == true ? "chose" : "left out") \(album.logName)")
     }
 
     /// The search text as searched: a lone space searches for nothing.
@@ -127,13 +207,20 @@ struct LibraryView: View {
         return sort.sorted(albums)
     }
 
-    // "…" for sorting, as Music has it, then Add, which Music doesn't need.
-    // Music's filter button is left out, because Albums is just the one list. On
-    // iOS 26 the two share one glass capsule.
+    // "…" for selecting, first as in Files' menu, and sorting, as Music has it,
+    // then Add, which Music doesn't need. Music's filter button is left out,
+    // because Albums is just the one list. On iOS 26 the two share one glass
+    // capsule.
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
             Menu {
+                Button("Select", systemImage: "checkmark.circle") {
+                    LogFile.write("[screen] Select chosen in the menu")
+                    selection = []
+                }
+                .disabled(store.albums.isEmpty)
+
                 Picker("Sort By", selection: $sort) {
                     ForEach(LibrarySort.allCases) { option in
                         Text(option.label).tag(option)
@@ -198,11 +285,17 @@ private struct SharingUnavailableNotice: View {
 /// as many as they need at the accessibility text sizes. The outer stack's 6 pt
 /// above the title and the inner stack's 3 pt between the title and the artist
 /// are measured, as `LibraryView`'s comment says.
+///
+/// While the library selects, a chosen album has Files' look: a gray frame
+/// around the cover and gray behind the title. The frame's 4 pt, the title's
+/// 3 pt corners and both grays were measured in Files on an iPhone SE with iOS
+/// 27.2. The frame's corners go around the cover's 7 pt ones, and the gray
+/// behind the title starts where the frame does.
 struct AlbumGridCell: View {
-    /// The grid loads covers at this size, and the long-press card uses it too.
-    static let artworkPixelSize = 600
-
     let album: Album
+    let coverPixelSize: Int
+    /// Whether the album is chosen while the library selects, or nil while it doesn't.
+    var isChosen: Bool? = nil
     /// Told whether the cover shows, for the listing's pictures only (ArtworkView).
     var coverShown: ((Bool) -> Void)? = nil
 
@@ -210,11 +303,30 @@ struct AlbumGridCell: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ArtworkView(album: album, pixelSize: Self.artworkPixelSize, cornerRadius: 7, coverShown: coverShown)
+            ArtworkView(album: album, pixelSize: coverPixelSize, cornerRadius: 7, coverShown: coverShown)
+                .overlay(alignment: .bottom) {
+                    if let isChosen {
+                        ChoiceMark(isChosen: isChosen)
+                    }
+                }
+                .background {
+                    if isChosen == true {
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(Color(.secondarySystemFill))
+                            .padding(-4)
+                    }
+                }
 
             VStack(alignment: .leading, spacing: 3) {
                 title
                     .foregroundStyle(album.isPending ? .secondary : .primary)
+                    .background {
+                        if isChosen == true {
+                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                .fill(Color(.systemGray4))
+                                .padding(.horizontal, -4)
+                        }
+                    }
 
                 Text(album.displayArtist)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 1)

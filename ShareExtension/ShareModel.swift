@@ -3,7 +3,8 @@ import Observation
 import UIKit
 
 /// Saves whatever was shared, as quickly as it can, then closes the extension.
-/// With VoiceOver on, the close button closes it instead.
+/// With VoiceOver or Switch Control on, the close button closes it instead, and
+/// so it does whenever the sheet has something to read besides the album.
 @MainActor
 @Observable
 final class ShareModel {
@@ -56,7 +57,7 @@ final class ShareModel {
         if case .album(let id) = link.target, let existing = store.album(withID: id), !existing.isPending {
             LogFile.write("[share] \(existing.logName) is already saved, so there was no lookup")
             phase = .alreadySaved(existing)
-            finish(after: .seconds(1.4))
+            finish()
             return
         }
 
@@ -72,14 +73,15 @@ final class ShareModel {
             case .alreadySaved(let existing):
                 phase = .alreadySaved(existing)
             }
-            finish(after: .seconds(1.4))
+            finish()
         } catch let error as AlbumMetadataService.LookupError where error.isRetryable {
             guard !isFinished else { return }
             LogFile.write("[share] saving \(link.url.absoluteString) without details: \(error.localizedDescription)")
             do {
                 try store.add(.pending(for: link))
+                // No timer here. The sheet has two sentences to read, and it
+                // closed after 2.5 seconds until Dec 26, 2026.
                 phase = .savedForLater
-                finish(after: .seconds(2.5))
             } catch {
                 phase = .failed(error.localizedDescription)
             }
@@ -101,18 +103,20 @@ final class ShareModel {
         }
     }
 
-    /// Closes the extension `delay` after a result. The 1.4 and 2.5 second
-    /// delays its callers pass were chosen in the first version. Nobody
-    /// measured them, and iOS has no system value for them.
-    private func finish(after delay: Duration) {
+    /// Closes the extension a moment after the album's card comes up. The 1.4
+    /// seconds were chosen in the first version. Nobody measured them, and iOS
+    /// has no system value for them.
+    private func finish() {
         // Closing on a timer would cut off VoiceOver's announcement of the
-        // result, so with VoiceOver on, only the close button closes the sheet.
-        if UIAccessibility.isVoiceOverRunning {
-            LogFile.write("[share] VoiceOver is on, so only the close button closes the sheet")
+        // result, and Switch Control needs longer to read the card, so with
+        // either on, only the close button closes the sheet.
+        if UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning {
+            LogFile.write("[share] \(UIAccessibility.isVoiceOverRunning ? "VoiceOver" : "Switch Control") is on, so only the close button closes the sheet")
             return
         }
         finishTask?.cancel()
         finishTask = Task {
+            let delay = Duration.seconds(1.4)
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
             close(with: onFinish, because: "closing on its own, \(delay) after the result")

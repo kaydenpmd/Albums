@@ -5,6 +5,14 @@ import SwiftUI
 // highlights went to the system's default blue. Leaving the tint alone gives
 // the same blue, and follows any change Apple makes to it.
 
+extension DynamicTypeSize {
+    /// This text size and every smaller one, the largest first. A ViewThatFits
+    /// tries them in turn and shows the first that isn't cut off.
+    var andSmaller: [DynamicTypeSize] {
+        DynamicTypeSize.allCases.filter { $0 <= self }.reversed()
+    }
+}
+
 /// The small "E" Apple Music shows next to explicit titles.
 struct ExplicitBadge: View {
     var body: some View {

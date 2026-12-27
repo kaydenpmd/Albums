@@ -10,9 +10,13 @@ final class ArtworkLoader {
     static let shared = ArtworkLoader()
 
     /// Pixel size of the artwork kept on disk; views downsample from it. Sized
-    /// for the largest place a cover appears, the share sheet's 220 pt card,
-    /// on a 3× screen.
+    /// for the largest place a cover appears at the usual text sizes, the share
+    /// sheet's 220 pt card, on a 3× screen.
     nonisolated static let storedPixelSize = 700
+    /// The same for the accessibility text sizes, where a cover in the grid is
+    /// about 350 pt wide on an iPhone. Only a view that asks for more than
+    /// `storedPixelSize` gets this file.
+    nonisolated static let largeStoredPixelSize = 1050
 
     private let memory = NSCache<NSString, UIImage>()
     private var inFlight: [String: Task<UIImage?, Never>] = [:]
@@ -44,28 +48,39 @@ final class ArtworkLoader {
     }
 
     nonisolated static func removeArtwork(for albumID: Album.ID) {
-        try? FileManager.default.removeItem(at: fileURL(for: albumID))
+        for storedSize in [storedPixelSize, largeStoredPixelSize] {
+            try? FileManager.default.removeItem(at: fileURL(for: albumID, storedSize: storedSize))
+        }
     }
 
     // MARK: - Loading
 
     private nonisolated static func loadImage(for album: Album, pixelSize: Int) async -> UIImage? {
-        guard let file = await localFile(for: album) else { return nil }
+        if pixelSize > storedPixelSize,
+           let image = await loadImage(for: album, pixelSize: pixelSize, storedSize: largeStoredPixelSize) {
+            return image
+        }
+        // Also what shows without a connection when only this file is here.
+        return await loadImage(for: album, pixelSize: pixelSize, storedSize: storedPixelSize)
+    }
+
+    private nonisolated static func loadImage(for album: Album, pixelSize: Int, storedSize: Int) async -> UIImage? {
+        guard let file = await localFile(for: album, storedSize: storedSize) else { return nil }
         if let image = downsample(file, maxPixelSize: pixelSize) {
             return image
         }
         // Unreadable file: remove it so the next attempt downloads a fresh copy.
         try? FileManager.default.removeItem(at: file)
-        LogFile.write("[artwork] couldn't read the saved cover of \(album.logName), so it was removed")
+        LogFile.write("[artwork] couldn't read the saved \(storedSize) px cover of \(album.logName), so it was removed")
         return nil
     }
 
-    private nonisolated static func localFile(for album: Album) async -> URL? {
-        let file = fileURL(for: album.id)
+    private nonisolated static func localFile(for album: Album, storedSize: Int) async -> URL? {
+        let file = fileURL(for: album.id, storedSize: storedSize)
         if FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) {
             return file
         }
-        guard let remote = album.artworkURL(pixelSize: storedPixelSize) else { return nil }
+        guard let remote = album.artworkURL(pixelSize: storedSize) else { return nil }
         let started = ContinuousClock.now
         do {
             // Bounded, because the share sheet waits on this before closing.
@@ -75,15 +90,15 @@ final class ArtworkLoader {
                   let source = CGImageSourceCreateWithData(data as CFData, nil),
                   CGImageSourceGetCount(source) > 0
             else {
-                LogFile.write("[artwork] the cover of \(album.logName) answered \(status) in \(LogFile.milliseconds(since: started)) ms, with no image this can read")
+                LogFile.write("[artwork] the \(storedSize) px cover of \(album.logName) answered \(status) in \(LogFile.milliseconds(since: started)) ms, with no image this can read")
                 return nil
             }
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: file, options: .atomic)
-            LogFile.write("[artwork] downloaded the cover of \(album.logName) in \(LogFile.milliseconds(since: started)) ms, \(data.count) bytes")
+            LogFile.write("[artwork] downloaded the \(storedSize) px cover of \(album.logName) in \(LogFile.milliseconds(since: started)) ms, \(data.count) bytes")
             return file
         } catch {
-            LogFile.write("[artwork] couldn't download or save the cover of \(album.logName) after \(LogFile.milliseconds(since: started)) ms: \(error.localizedDescription)")
+            LogFile.write("[artwork] couldn't download or save the \(storedSize) px cover of \(album.logName) after \(LogFile.milliseconds(since: started)) ms: \(error.localizedDescription)")
             return nil
         }
     }
@@ -103,13 +118,13 @@ final class ArtworkLoader {
         return UIImage(cgImage: image)
     }
 
-    private nonisolated static func fileURL(for albumID: Album.ID) -> URL {
+    private nonisolated static func fileURL(for albumID: Album.ID, storedSize: Int) -> URL {
         let safeName = String(albumID.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || $0 == "-" })
-        // The size is in the name so that changing storedPixelSize fetches
-        // covers again instead of reusing smaller ones.
+        // The size is in the name so that each size has its own file, and so
+        // that changing one fetches covers again instead of reusing smaller ones.
         return AppGroup.containerURL
             .appending(path: "Artwork", directoryHint: .isDirectory)
-            .appending(path: "\(safeName)-\(storedPixelSize).jpg")
+            .appending(path: "\(safeName)-\(storedSize).jpg")
     }
 
     private nonisolated static func cacheKey(_ albumID: Album.ID, _ pixelSize: Int) -> String {

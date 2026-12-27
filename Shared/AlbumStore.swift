@@ -72,10 +72,13 @@ final class AlbumStore {
     }
 
     /// Throws when the library can't be written, and then `albums` doesn't change.
-    func delete(_ album: Album) throws {
-        try mutate { list in list.removeAll { $0.id == album.id } }
-        ArtworkLoader.removeArtwork(for: album.id)
-        LogFile.write("[library] deleted \(album.logName)")
+    func delete(_ deleted: [Album]) throws {
+        let ids = Set(deleted.map(\.id))
+        try mutate { list in list.removeAll { ids.contains($0.id) } }
+        for album in deleted {
+            ArtworkLoader.removeArtwork(for: album.id)
+            LogFile.write("[library] deleted \(album.logName)")
+        }
     }
 
     /// Fetches details for albums the share extension saved while offline.

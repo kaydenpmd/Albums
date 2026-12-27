@@ -12,6 +12,10 @@ import UIKit
 /// hosted inside the menu's view.
 struct AlbumGridItem: UIViewControllerRepresentable {
     let album: Album
+    let coverPixelSize: Int
+    /// Whether the album is chosen while the library selects, or nil while it doesn't.
+    let isChosen: Bool?
+    let choose: () -> Void
     let open: () -> Void
     let delete: () -> Void
 
@@ -57,6 +61,9 @@ final class AlbumGridItemController: UIViewController, UIContextMenuInteractionD
     private var cell: AlbumGridButton {
         AlbumGridButton(
             album: item.album,
+            coverPixelSize: item.coverPixelSize,
+            isChosen: item.isChosen,
+            choose: item.choose,
             open: item.open,
             share: { [weak self] in self?.share() },
             delete: item.delete
@@ -92,10 +99,13 @@ final class AlbumGridItemController: UIViewController, UIContextMenuInteractionD
         _ interaction: UIContextMenuInteraction,
         configurationForMenuAtLocation location: CGPoint
     ) -> UIContextMenuConfiguration? {
-        let album = item.album
+        let item = item
+        // The rest is the menu's. At the third accessibility text size its
+        // three items take about five eighths of an iPhone SE's screen.
+        let height = (view.window?.bounds.height ?? .infinity) * 3 / 8
         return UIContextMenuConfiguration(
-            identifier: album.id as NSString,
-            previewProvider: { Self.makePreview(for: album) },
+            identifier: item.album.id as NSString,
+            previewProvider: { Self.makePreview(for: item, maxHeight: height) },
             actionProvider: { [weak self] _ in self?.makeMenu() }
         )
     }
@@ -132,13 +142,16 @@ final class AlbumGridItemController: UIViewController, UIContextMenuInteractionD
         LogFile.write("[screen] menu closed")
     }
 
-    private static func makePreview(for album: Album) -> UIViewController {
-        let preview = UIHostingController(rootView: AlbumMenuPreview(album: album))
+    private static func makePreview(for item: AlbumGridItem, maxHeight: CGFloat) -> UIViewController {
+        let preview = UIHostingController(rootView: AlbumMenuPreview(album: item.album, coverPixelSize: item.coverPixelSize))
         preview.safeAreaRegions = []
-        preview.view.backgroundColor = .clear
+        preview.view.backgroundColor = .secondarySystemGroupedBackground
         preview.preferredContentSize = preview.sizeThatFits(
-            in: CGSize(width: AlbumMenuPreview.width, height: .greatestFiniteMagnitude)
+            in: CGSize(width: AlbumMenuPreview.width, height: maxHeight)
         )
+        // Whole points, because the view can come out a fraction of a point
+        // smaller than asked, and the card then takes the next smaller text.
+        preview.preferredContentSize.height.round(.up)
         return preview
     }
 
@@ -185,10 +198,14 @@ final class AlbumGridItemController: UIViewController, UIContextMenuInteractionD
     }
 }
 
-/// The cell itself: tapping it opens the album in Apple Music. Its
-/// accessibility actions repeat the long-press menu for VoiceOver.
+/// The cell itself: tapping it opens the album in Apple Music, or chooses it
+/// while the library selects. Its accessibility actions repeat the long-press
+/// menu for VoiceOver.
 struct AlbumGridButton: View {
     let album: Album
+    let coverPixelSize: Int
+    let isChosen: Bool?
+    let choose: () -> Void
     let open: () -> Void
     let share: () -> Void
     let delete: () -> Void
@@ -196,11 +213,17 @@ struct AlbumGridButton: View {
     @State private var showsCover = false
 
     var body: some View {
-        Button(action: open) {
-            AlbumGridCell(album: album, coverShown: DemoLibrary.isOn ? { showsCover = $0 } : nil)
+        Button(action: isChosen == nil ? open : choose) {
+            AlbumGridCell(
+                album: album,
+                coverPixelSize: coverPixelSize,
+                isChosen: isChosen,
+                coverShown: DemoLibrary.isOn ? { showsCover = $0 } : nil
+            )
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Opens in Apple Music")
+        .accessibilityAddTraits(isChosen == true ? .isSelected : [])
+        .accessibilityHint(isChosen == nil ? "Opens in Apple Music" : "")
         .accessibilityIdentifier(identifier)
         .accessibilityAction(named: Text("Copy Link")) {
             UIPasteboard.general.url = album.url

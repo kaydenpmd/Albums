@@ -2,8 +2,9 @@ import Accessibility
 import SwiftUI
 
 /// What the share sheet shows: a spinner while the album is looked up, then the
-/// album itself with a check, then it closes on its own. With VoiceOver on,
-/// the close button closes it instead (see `ShareModel`).
+/// album itself with a check, then it closes on its own. With VoiceOver or
+/// Switch Control on, and when it has sentences to read, it stays until the
+/// close button (see `ShareModel`).
 struct ShareView: View {
     let model: ShareModel
 
@@ -108,19 +109,24 @@ struct ShareView: View {
 /// of about 10 pt for Music's album page on iOS 26.4. The 20, 2 and 24 pt
 /// gaps have no reference, and no system value exists for them.
 ///
-/// At the largest text sizes the card is taller than the sheet. The cover is
-/// then half as wide, so that the status is on screen before the sheet closes,
-/// and where even that is too tall, the card scrolls.
+/// At the accessibility text sizes the title and the artist take as many lines
+/// as they need. Where that makes the card taller than the sheet, the cover is
+/// half as wide, and then the text is the largest that fits, so that the status
+/// is on screen before the sheet closes.
 private struct SavedAlbumCard: View {
     let album: Album
     let status: String
     let symbol: String
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         ViewThatFits(in: .vertical) {
             card(coverWidth: 220)
-            card(coverWidth: 110)
-            ScrollView { card(coverWidth: 110) }
+            ForEach(typeSize.andSmaller, id: \.self) { size in
+                card(coverWidth: 110)
+                    .dynamicTypeSize(size)
+            }
         }
     }
 
@@ -132,14 +138,14 @@ private struct SavedAlbumCard: View {
             Text(album.displayTitle)
                 .font(.title3.weight(.semibold))
                 .multilineTextAlignment(.center)
-                .lineLimit(2)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 .padding(.top, 20)
 
             Text(album.displayArtist)
                 .font(.title3)
-                .foregroundStyle(.tint)
+                .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 .padding(.top, 2)
 
             Label(status, systemImage: symbol)

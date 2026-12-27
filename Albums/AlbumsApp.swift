@@ -10,6 +10,9 @@ struct AlbumsApp: App {
         // ahead of this one, and the library's first read comes after it.
         LogFile.write("[app] started")
         SigningExpiry.log()
+        // The system's gray X empties Add Album's field while someone types in
+        // it. SwiftUI has no option for it, and its fields are UIKit's.
+        UITextField.appearance().clearButtonMode = .whileEditing
         // The listing's pictures show albums from Apple's catalog in a library of their own (DemoLibrary).
         _store = State(initialValue: AlbumStore(fileURL: DemoLibrary.makeFile() ?? AlbumStore.defaultFileURL))
     }
@@ -19,6 +22,7 @@ struct AlbumsApp: App {
             LibraryView()
                 .environment(store)
         }
+        .commands { LibraryCommands() }
         .onChange(of: scenePhase) { _, phase in
             // ScenePhase's own case names: active, inactive and background.
             LogFile.write("[app] \(phase)")

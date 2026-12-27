@@ -51,8 +51,9 @@ struct ArtworkView: View {
                         }
                 }
             }
-            .task(id: album.artworkURL) {
-                if let image = await ArtworkLoader.shared.image(for: album, pixelSize: pixelSize) {
+            // Again when the text size changes how many pixels the cover needs.
+            .task(id: album.artworkURL(pixelSize: pixelSize)) {
+                if let image = await ArtworkLoader.shared.image(for: album, pixelSize: pixelSize), !Task.isCancelled {
                     loadedImage = image
                 }
             }

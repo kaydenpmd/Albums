@@ -9,50 +9,75 @@ import SwiftUI
 /// edge. The 2 pt between the title and the artist and the 8 pt minimum
 /// before the chevron are estimates. Nobody measured them, and no system
 /// value exists for them.
+///
+/// At the accessibility text sizes the title and the artist are under the
+/// cover, on as many lines as they need. Beside it they had room for a few
+/// letters. The 12 pt over them is an estimate too. Where that makes the card
+/// too tall for the menu to stay on screen, its text is the largest that fits.
 struct AlbumMenuPreview: View {
     static let width: CGFloat = 300
 
     let album: Album
+    /// The grid's, so the cover is already in memory and the card appears with
+    /// it rather than a placeholder.
+    let coverPixelSize: Int
+
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        // No stack spacing, because it would also go either side of the Spacer and
-        // squeeze the title onto two lines. The gaps are padding instead.
-        HStack(spacing: 0) {
-            // This is the grid's size, already in memory, so the card appears
-            // with its cover rather than a placeholder.
-            ArtworkView(album: album, pixelSize: AlbumGridCell.artworkPixelSize, cornerRadius: 16)
-                .frame(width: 92, height: 92)
-                .padding(.trailing, 16)
+        ViewThatFits(in: .vertical) {
+            ForEach(typeSize.andSmaller, id: \.self) { size in
+                card.dynamicTypeSize(size)
+            }
+        }
+    }
 
-            VStack(alignment: .leading, spacing: 2) {
-                album.titleWithBadge
-                    .font(.headline)
-                    .lineLimit(2)
-                    // The E at the title's cap height, as Apple's is, and as
-                    // the grid's is.
-                    .imageScale(.small)
+    private var card: some View {
+        let isLarge = typeSize.isAccessibilitySize
 
-                Text(album.displayArtist)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+        return VStack(alignment: .leading, spacing: 12) {
+            // No stack spacing, because it would also go either side of the Spacer and
+            // squeeze the title onto two lines. The gaps are padding instead.
+            HStack(spacing: 0) {
+                ArtworkView(album: album, pixelSize: coverPixelSize, cornerRadius: 16)
+                    .frame(width: 92, height: 92)
+                    .padding(.trailing, 16)
+
+                if !isLarge { titleAndArtist }
+
+                Spacer(minLength: 8)
+
+                Image(systemName: "chevron.forward")
+                    .font(.body)
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
             }
 
-            Spacer(minLength: 8)
-
-            Image(systemName: "chevron.forward")
-                .font(.body)
-                .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
+            if isLarge { titleAndArtist }
         }
         .padding(.vertical, 16)
         .padding(.leading, 16)
         .padding(.trailing, 12)
         .frame(width: Self.width)
-        .background(Color(.secondarySystemGroupedBackground))
         // VoiceOver reads the card in one piece, as it reads the album in the
         // grid. It read the ">" as "Forward" (iOS 27.2).
         .accessibilityElement(children: .combine)
+    }
+
+    private var titleAndArtist: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            album.titleWithBadge
+                .font(.headline)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                // The E at the title's cap height, as Apple's is, and as
+                // the grid's is.
+                .imageScale(.small)
+
+            Text(album.displayArtist)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+        }
     }
 }
 
@@ -63,40 +88,43 @@ extension Album {
     /// capitals 12 pt tall on the SE (Albums' look audit, run 51218463824).
     var titleWithBadge: Text {
         guard isExplicit else { return Text(displayTitle) }
-        let badge = Text(Image(systemName: "e.square.fill"))
-            .foregroundStyle(.secondary)
-            .accessibilityLabel("Explicit")
-        return Text("\(displayTitle) \(badge)")
+        let badge = Text(Image(systemName: "e.square.fill")).foregroundStyle(.secondary)
+        // VoiceOver doesn't take a label from a symbol inside a text (iOS
+        // 27.2), so the label is on the whole title, in the grid's words.
+        return Text("\(displayTitle) \(badge)").accessibilityLabel("\(displayTitle), Explicit")
     }
 }
 
 extension View {
-    /// Asks before deleting, as Apple Music does. `album` is the one waiting
-    /// for an answer; setting it presents the question.
-    func confirmDeletion(of album: Binding<Album?>, in store: AlbumStore) -> some View {
-        modifier(ConfirmDeletion(album: album, store: store))
-    }
-}
-
-private struct ConfirmDeletion: ViewModifier {
-    @Binding var album: Album?
-    let store: AlbumStore
-
-    func body(content: Content) -> some View {
-        content.confirmationDialog(
-            "Delete this album from your library?",
-            isPresented: Binding(get: { album != nil }, set: { if !$0 { album = nil } }),
-            titleVisibility: .visible,
-            presenting: album
-        ) { album in
-            Button("Delete Album", role: .destructive) {
-                LogFile.write("[screen] Delete Album pressed for \(album.logName)")
-                // A delete that can't be written leaves the album in the grid.
+    /// Asks before deleting `albums`, as Apple Music does before it deletes
+    /// one. iOS 27 points the question at the view it's on, as Photos' question
+    /// points at its photo, so it goes on the album's own item in the grid or
+    /// on the Delete button. `deleted` runs once the albums are gone.
+    func confirmDeletion(
+        of albums: [Album],
+        isPresented: Binding<Bool>,
+        in store: AlbumStore,
+        deleted: @escaping () -> Void = {}
+    ) -> some View {
+        let one = albums.count == 1 ? albums.first : nil
+        let question = one == nil ? "Delete these \(albums.count) albums from your library?" : "Delete this album from your library?"
+        let answer = one == nil ? "Delete \(albums.count) Albums" : "Delete Album"
+        return confirmationDialog(question, isPresented: isPresented, titleVisibility: .visible) {
+            Button(answer, role: .destructive) {
+                LogFile.write("[screen] \(answer) pressed")
+                // A delete that can't be written leaves the albums in the grid.
                 // LibraryFile logs why.
-                try? withAnimation { try store.delete(album) }
+                try? withAnimation {
+                    try store.delete(albums)
+                    deleted()
+                }
             }
-        } message: { album in
-            Text("\u{201C}\(album.displayTitle)\u{201D} stays in Apple Music.")
+        } message: {
+            if let one {
+                Text("\u{201C}\(one.displayTitle)\u{201D} stays in Apple Music.")
+            } else {
+                Text("They stay in Apple Music.")
+            }
         }
     }
 }

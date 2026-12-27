@@ -212,3 +212,38 @@ The owner asked for an Accessibility section on each app's page on apps.kaydenpm
 - Dark Interface, Differentiate Without Color Alone and Reduced Motion passed as they were. Voice Control doesn't run in a simulator, so nobody has tested it.
 
 The owner said yes to the release at 1:04 PM. GitHub dropped the first build, which had waited 15 minutes for a Mac, and 2026.12.26-dev (9a20fac) was out at 1:28 PM.
+
+## Dec 26, 2026: Select, and Albums checked against all of Apple's guidelines
+
+The owner asked at 12:20 PM whether Claude had been following Apple's design guidelines, and then why the rule for rechecks didn't have them. Until then Claude had compared the apps with Apple's own and opened only the pages for the part it was changing. So the 72 of Apple's 172 pages that can apply were read against Ammy, Albums and Nuzzle. The design library's `apple/hig/NOTES.md` names the pages, how the check was made and what was left. The owner saw what people would notice as a table of 14 changes, with a question about Select, and said at 1:17 PM: "yes to all 14, and add select to albums".
+
+What changed in Albums, with the table's numbers:
+
+| | Before | Since this release |
+|---|---|---|
+| 5 | No quick way to empty Add Album's field | iOS's gray X |
+| 8 | The question before a delete pointed between two albums | It points at the album |
+| 9 | The artist on the card after sharing was blue, like a link | Gray |
+| 10 | The message that Apple Music couldn't be reached closed after 2.5 seconds | It stays until it's closed |
+| 11 | One album in each row on an iPhone SE with Display Zoom on | Two |
+| 12 | On an iPad, search was hidden until a pull down, and no key did anything | Search in the bar, Command-N and Command-F |
+| 13 | Titles and artists cut off on the two cards at the largest text sizes | Whole |
+| | Albums could be shared and deleted only one at a time | Select, first in the ••• menu |
+
+These went in with them, because few people would notice:
+
+- VoiceOver says Explicit after the title on the card above the menu and on the card after sharing. It said nothing useful for the badge there.
+- With Switch Control on, the card after sharing stays until its X, as with VoiceOver.
+- At the accessibility text sizes a cover is as wide as the screen, and it was drawn from a picture up to half as wide. It loads as many pixels as its column needs now.
+- Touching and holding the line about a link that didn't work copies the whole line, and the page scrolls to it. At the largest text sizes it came up behind the keyboard, with its end cut off.
+- The icon's files say that their colors are sRGB, with every pixel unchanged.
+
+**What the lab showed** (iOS 27.2 on an iPhone SE, 3rd generation, an iPhone 18 Pro and an iPad, on the branch `guidelines-lab-albums` of kaydenpmd/Ammy, runs 51999946456, 52008935226 and 52023603838, and shorter ones for the marks and the menus):
+
+- Files and Photos were photographed while they select, 146 pictures, and Select copies Files, because an album is an item with a name under it. The words differ by width. A narrow window says "2 Items" and a wide one "2 Items Selected".
+- Command-F did nothing until Search had a `Section` of its own in the Edit menu, one of the 15 ways tried.
+- The card above the menu was measured at one text size and drawn at the next smaller one, which cost it its round corners. And a card with a title of two lines pushed the end of the menu off an iPhone SE's screen at the third accessibility size, until the card got at most 3/8 of the window.
+- With Increase Contrast on, dark mode's blue under the white check had 1.8 to 1. Light mode's has 4.6.
+- Since Dec 7, 2026, the line about a link could be selected, with `.textSelection`. Claude looked at it again because of what Ammy's lab had shown. In the released app Copy took one word, "Music." at the usual text size and "to" at the third accessibility size, where the line also ended in "so…" (run 52043650670). The menu copied all of it at both sizes and at the fifth.
+
+The owner got the pictures at 7:35 PM, Select first and then each change beside the released app.
