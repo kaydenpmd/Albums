@@ -83,7 +83,7 @@ Each time the app goes to the background, it copies `albums.log` and `albums.log
 
 When the app starts and each time it comes back to the front, it writes a `[signing]` line with the date its signing expires, read from its `embedded.mobileprovision` (`SigningExpiry.swift`, since Dec 22, 2026). On a free Apple ID, iOS stops opening Albums 7 days after it was signed. Ammy and Nuzzle have the same file, and a fix to one goes to all three.
 
-## Status on Dec 26, 2026
+## Status on Dec 27, 2026
 
 The latest release has Select and the changes of the check against Apple's guidelines (HISTORY.md, Dec 26, 2026), and `git log` and the GitHub Releases give its version. Kayden's Source offers it. 2026.12.17-dev of Dec 17, 2026, was the first release with a date for a version and the first built with Xcode 27 (HISTORY.md, Dec 17, 2026). Build 33 (1.0) of Dec 7, 2026, "Covers that fit, and Apple's wording", had the recheck's changes and the ones the owner said yes to (HISTORY.md, Dec 7, 2026), and it compiled in CI with no Swift errors or warnings.
 
@@ -105,7 +105,7 @@ On Nov 11, 2026, the owner had build 6 installed and said "it's working as inten
   - Covers that aren't square, and the hairline round each cover.
   - The share sheet's close button, and VoiceOver reading the reason after the status.
   - `albums.log` in the Files app.
-- Select and the guideline changes of Dec 26, 2026, once they're installed. Simulators of an iPhone SE, an iPhone 18 Pro and an iPad showed all of them, and these need a real device:
+- Select and the guideline changes in 2026.12.27-dev, once they're installed. Simulators of an iPhone SE, an iPhone 18 Pro and an iPad showed all of them, and these need a real device:
   - Command-N and Command-F with a real keyboard.
   - VoiceOver and Switch Control while the library selects, and the share sheet with Switch Control on.
   - The library on iPhone Duo's inner display.
@@ -140,5 +140,5 @@ The global CLAUDE.md's "Rechecks against new rules" lists the rules. Each line g
 - Pull from ktiays's and moerat's code, Dec 25, 2026: checked Dec 26, 2026. Under that rule an app uses the system's own effect where there is one. Albums' motions are SwiftUI's and its long-press menu is UIKit's, and it copies none of Apple's by hand.
 - No pinch zoom on the user's web pages, Dec 25, 2026: doesn't apply. Albums has no website of its own, and its page on apps.kaydenpmd.net is the apps repository's.
 - Artifacts look like iOS pages, Dec 25, 2026: doesn't apply. Albums has no artifacts.
-- App screenshots stay current, Dec 17, 2026: checked Dec 17, 2026. Albums' page on the site had no pictures until that day's nine, and the README and the listing in AltStore and SideStore show none. "The listing's pictures" says how to take them again. Since Dec 23, 2026, the site's pictures are from b412ed6, 2026.12.23-dev, with the look audit's grid (HISTORY.md, that date). Checked again on Dec 17, 2026, against that day's second change, under which an app's page shows each platform the app runs on. Albums runs on iPhone and iPad, and its page shows both.
+- App screenshots stay current, Dec 17, 2026: checked Dec 17, 2026. Albums' page on the site had no pictures until that day's nine, and the README and the listing in AltStore and SideStore show none. "The listing's pictures" says how to take them again. Since Dec 23, 2026, the site's five iPhone pictures are from b412ed6, 2026.12.23-dev, with the look audit's grid (HISTORY.md, that date). Since Dec 27, 2026, its four iPad pictures have the search field in the bar, as 2026.12.27-dev has it (run 52038248654). Checked again on Dec 17, 2026, against that day's second change, under which an app's page shows each platform the app runs on. Albums runs on iPhone and iPad, and its page shows both.
 - Versions are dates, Dec 17, 2026: checked Dec 17, 2026. `build-ipa.yml` makes the version from the commit's date and the label in `project.yml`, and the release's name shows the version alone. Albums has no build number. A day's later releases add their number after the date, the bundle version is the date and that number, and the short commit ties a build to its commit in the release's tag, the IPA's name and the log's first line. Left: nothing.

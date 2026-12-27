@@ -247,3 +247,5 @@ These went in with them, because few people would notice:
 - Since Dec 7, 2026, the line about a link could be selected, with `.textSelection`. Claude looked at it again because of what Ammy's lab had shown. In the released app Copy took one word, "Music." at the usual text size and "to" at the third accessibility size, where the line also ended in "so…" (run 52043650670). The menu copied all of it at both sizes and at the fifth.
 
 The owner got the pictures at 7:35 PM, Select first and then each change beside the released app.
+
+Then Claude found the fault in the line about a link, and the owner got a picture of that fix at 8:40 PM. The owner answered "ship it all" at 12:35 AM on Dec 27, 2026, and 2026.12.27-dev (3f60d19) had it at 12:39 AM. The site got the four new iPad pictures the same night, from run 52038248654. The five iPhone pictures look the same as before, so they stay.
