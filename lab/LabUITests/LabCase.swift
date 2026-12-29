@@ -11,6 +11,16 @@ class LabCase: XCTestCase {
 
     override func setUp() { continueAfterFailure = true }
 
+    /// How LAB_SIDE says to hold the device.
+    var side: UIDeviceOrientation { Self.sides[environment["LAB_SIDE"] ?? ""] ?? .portrait }
+    static let sides: [String: UIDeviceOrientation] = ["portrait": .portrait, "left": .landscapeLeft, "right": .landscapeRight]
+
+    @MainActor
+    func turn(_ to: UIDeviceOrientation) {
+        XCUIDevice.shared.orientation = to
+        pause(2.5)
+    }
+
     func write(_ line: String, to name: String) {
         let url = out.appending(path: name)
         if let handle = try? FileHandle(forWritingTo: url) {

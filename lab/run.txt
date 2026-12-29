@@ -1,2 +1,2 @@
-settings.sh
-apple.sh
+phones.sh
+ipad.sh

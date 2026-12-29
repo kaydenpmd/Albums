@@ -38,7 +38,7 @@ run() { # SUFFIX CLASS/TEST...
   local S=$1 T A=() START=$SECONDS; shift
   for T in "$@"; do A+=(-only-testing:"LabUITests/$T"); done
   local L="$OUT/xcodebuild-$(echo "$APP $*" | tr '/ ' '-+')$S.log"
-  TEST_RUNNER_LAB_OUT="$OUT" TEST_RUNNER_LAB_SUFFIX="$S" TEST_RUNNER_LAB_ALBUMS="$ALBUMS" TEST_RUNNER_LAB_APP="$APP" TEST_RUNNER_LAB_LINK="${LINK:-}" TEST_RUNNER_LAB_SHARE="${SHARE:-}" limit "${LIMIT:-600}" xcodebuild test-without-building \
+  TEST_RUNNER_LAB_OUT="$OUT" TEST_RUNNER_LAB_SUFFIX="$S" TEST_RUNNER_LAB_ALBUMS="$ALBUMS" TEST_RUNNER_LAB_APP="$APP" TEST_RUNNER_LAB_SIDE="${SIDE:-portrait}" TEST_RUNNER_LAB_LINK="${LINK:-}" TEST_RUNNER_LAB_SHARE="${SHARE:-}" limit "${LIMIT:-600}" xcodebuild test-without-building \
     -project lab/AlbumsLab.xcodeproj -scheme Host -destination "id=$UDID" -derivedDataPath lab/dd -parallel-testing-enabled NO "${A[@]}" CODE_SIGNING_ALLOWED=NO > "$L" 2>&1 || echo "$S $*: xcodebuild exited $?"
   grep -E "Test Case.*(passed|failed)|error:" "$L" | tail -8
   echo "$TAG $APP $S $*: $((SECONDS - START)) s"
@@ -47,4 +47,13 @@ keep() { # NAME: Albums' own log, the shared one and the settings, before an uni
   local TO="$OUT/kept-$1" F N=0; mkdir -p "$TO"
   while read -r F; do N=$((N + 1)); echo "$N ${F#*/data/}" >> "$TO/files.txt"; cp "$F" "$TO/$N-$(basename "$F")"; done < <(find "$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Containers" \( -name 'albums.log' -o -name 'ammy*.log' -o -name 'log-outbox.txt' -o -name 'log-waiting.txt' \) 2>/dev/null)
   cat "$TO/files.txt" 2>/dev/null
+}
+film() { # NAME CLASS/TEST...: a run with a film of the screen
+  local N=$1 P; shift
+  xcrun simctl io "$UDID" recordVideo --codec h264 --force "$OUT/film-$N.mp4" > /dev/null 2>&1 & P=$!; sleep 2
+  run "-$N" "$@"; kill -INT "$P"; wait "$P" 2>/dev/null; ls -la "$OUT/film-$N.mp4"
+}
+keyboard() { # The Mac's keyboard, attached to the simulator as an iPad's own keyboard is
+  defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool true
+  open -a "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$UDID"; sleep 25
 }

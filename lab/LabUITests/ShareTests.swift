@@ -8,6 +8,7 @@ final class ShareTests: LabCase {
         let app = XCUIApplication()
         app.launchArguments = ["-link", environment["LAB_LINK"] ?? "https://music.apple.com/us/album/1440881047"]
         app.launch()
+        turn(side)
         app.buttons["Open Share Sheet"].firstMatch.tap()
         pause(4)
         let label = NSPredicate(format: "label == 'Albums'")

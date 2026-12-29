@@ -1,14 +1,14 @@
 import XCTest
 
 /// Albums' own screens, in the released app and in the one with the approved changes. The suffix ends in -now or -new.
-final class AlbumsTests: LabCase {
+class AlbumsTests: LabCase {
     static let bundle = "com.local.albums"
 
     /// Opens the library with albums from Apple's catalog and waits until every cover on screen shows.
     @MainActor
     func library(_ albums: String? = nil) -> XCUIApplication {
         let app = XCUIApplication(bundleIdentifier: Self.bundle)
-        app.launchArguments = ["-demoAlbumIDs", albums ?? environment["LAB_ALBUMS"] ?? ""]
+        app.launchArguments = ["-ShareLog", "NO", "-demoAlbumIDs", albums ?? environment["LAB_ALBUMS"] ?? ""]
         app.launch()
         waitForCovers(app)
         return app
@@ -320,6 +320,7 @@ final class AlbumsTests: LabCase {
     @MainActor
     func testHitRegions() throws {
         let app = XCUIApplication(bundleIdentifier: Self.bundle)
+        app.launchArguments = ["-ShareLog", "NO"]
         app.launch(); pause(3)
         for (name, open) in [("empty", false), ("add", true)] {
             if open { tap(["Add Album"], in: app) }

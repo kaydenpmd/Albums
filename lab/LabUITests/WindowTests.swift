@@ -5,7 +5,7 @@ final class WindowTests: LabCase {
     @MainActor
     func testNarrow() {
         let app = XCUIApplication(bundleIdentifier: "com.local.albums")
-        app.launchArguments = ["-demoAlbumIDs", environment["LAB_ALBUMS"] ?? ""]
+        app.launchArguments = ["-ShareLog", "NO", "-demoAlbumIDs", environment["LAB_ALBUMS"] ?? ""]
         app.launch()
         let cover = app.buttons.matching(identifier: "album with cover").firstMatch
         log("a cover came: \(cover.waitForExistence(timeout: 90))")
