@@ -8,14 +8,25 @@ on:
     # Only when a run is asked for, so that another push doesn't stop one that's going.
     paths: [lab/run.txt]
 
-concurrency:
-  group: albums-lab
-  cancel-in-progress: true
-
 jobs:
+  # One job for each line of lab/run.txt, which names a script in lab.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      scripts: ${{ steps.read.outputs.scripts }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: read
+        run: echo "scripts=$(grep -v '^$' lab/run.txt | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+
   lab:
+    needs: plan
     runs-on: xcode-27
-    timeout-minutes: 100
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        script: ${{ fromJSON(needs.plan.outputs.scripts) }}
     steps:
       - uses: actions/checkout@v7
       # No lab may send a log to logs.kaydenpmd.net, so the name leads nowhere here.
@@ -44,9 +55,9 @@ jobs:
           print(rs[-1]["identifier"])' > runtime.txt
           cat runtime.txt
       - name: Look at Albums
-        run: bash "lab/$(head -1 lab/run.txt)"
+        run: bash "lab/${{ matrix.script }}"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: albums-lab
+          name: ${{ matrix.script }}
           path: out

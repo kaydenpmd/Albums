@@ -91,6 +91,18 @@ final class AnalyticsTests: LabCase {
         app.terminate()
     }
 
+    /// Share with Kayden and nothing else, so that the app keeps the shared log for the share extension.
+    @MainActor
+    func testYes() {
+        let app = launch()
+        guard page(app, "page-yes") else { return }
+        app.buttons["Share with Kayden"].firstMatch.tap()
+        pause(2)
+        XCUIDevice.shared.press(.home)
+        pause(3)
+        app.terminate()
+    }
+
     /// Don't Share, and a second start, which doesn't ask.
     @MainActor
     func testDontShare() {

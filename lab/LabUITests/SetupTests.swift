@@ -21,4 +21,24 @@ final class SetupTests: LabCase {
         log("chose Full Screen Apps")
         settings.terminate()
     }
+
+    /// Opens Apps in Settings and waits until the list is there. In a new simulator that took more than two minutes, and a test that waits less finds an empty page.
+    @MainActor
+    func testWarmSettings() {
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        let labeled = { (label: String) in settings.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch }
+        for attempt in 1...3 {
+            settings.launch()
+            let sidebar = [settings.collectionViews.firstMatch, settings.tables.firstMatch].first(where: \.exists) ?? settings
+            let apps = labeled("Apps")
+            var swipes = 0
+            while !(apps.exists && apps.isHittable) && swipes < 8 { sidebar.swipeUp(); swipes += 1 }
+            guard apps.exists, apps.isHittable else { log("no Apps row"); return }
+            apps.tap()
+            let came = labeled("Calendar").waitForExistence(timeout: 150)
+            log("attempt \(attempt): the list of apps came: \(came)")
+            settings.terminate()
+            if came { return }
+        }
+    }
 }

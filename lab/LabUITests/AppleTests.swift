@@ -1,0 +1,100 @@
+import XCTest
+
+/// Apple's Photos and Files: the pointer over an item, Tab, the arrow keys and Return, a drag, and both apps on an iPhone on its side.
+final class AppleTests: LabCase {
+    @MainActor
+    private func focused(_ app: XCUIApplication) -> String {
+        let all = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).allElementsBoundByIndex.prefix(3)
+        return all.isEmpty ? "nothing" : all.map { "\($0.elementType.rawValue) '\($0.label.prefix(40))' '\($0.identifier)' \($0.frame)" }.joined(separator: "; ")
+    }
+
+    @MainActor
+    private func keys(_ app: XCUIApplication, _ tag: String, _ steps: [(String, String)]) {
+        for (index, (name, key)) in steps.enumerated() {
+            app.typeKey(key, modifierFlags: []); pause(1)
+            log("\(tag) \(index + 1) \(name): focus on \(focused(app))")
+            shot("\(tag)-\(index + 1)-\(name)")
+        }
+    }
+
+    static let arrows = [("tab", "\t"), ("tab", "\t"), ("right", XCUIKeyboardKey.rightArrow.rawValue), ("right", XCUIKeyboardKey.rightArrow.rawValue), ("down", XCUIKeyboardKey.downArrow.rawValue), ("down", XCUIKeyboardKey.downArrow.rawValue), ("left", XCUIKeyboardKey.leftArrow.rawValue), ("return", XCUIKeyboardKey.return.rawValue)]
+
+    @MainActor
+    private func photos() -> XCUIApplication {
+        let app = open("com.apple.mobileslideshow")
+        walkWelcome(app, wait: 6)
+        answerSystemQuestion(Self.refusals, wait: 1)
+        capture(app, "photos")
+        return app
+    }
+
+    @MainActor
+    func testPhotosKeys() {
+        let app = photos()
+        let picture = app.images.allElementsBoundByIndex.first { $0.isHittable && $0.frame.width > 60 && $0.frame.minY > 150 }
+        if let picture {
+            log("pointer over '\(picture.label)' at \(picture.frame)")
+            picture.hover(); pause(1.2); shot("photos-pointer")
+            picture.rightClick(); pause(1.5); capture(app, "photos-secondary-click")
+            app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: []); pause(1)
+        }
+        keys(app, "photos-key", Self.arrows)
+        capture(app, "photos-opened")
+        app.terminate()
+    }
+
+    @MainActor
+    private func lab(_ app: XCUIApplication) -> Bool {
+        for label in ["Browse", "On My iPad", "On My iPhone", "Lab"] { tap([label], prefixes: [label], in: app, wait: 4) }
+        let found = find(["Picture 1", "Picture 2"], prefixes: ["Picture 1", "Picture 2"], in: app, wait: 5)
+        log("Files' folder: \(found.map { "'\($0.label)' \($0.frame)" } ?? "not found")")
+        return found != nil
+    }
+
+    @MainActor
+    func testFilesKeys() {
+        let app = open("com.apple.DocumentsApp")
+        walkWelcome(app, wait: 3)
+        let there = lab(app)
+        capture(app, "files")
+        guard there, let item = find(["Picture 1"], prefixes: ["Picture 1"], in: app) else { return }
+        item.hover(); pause(1.2); shot("files-pointer")
+        item.rightClick(); pause(1.5); capture(app, "files-secondary-click")
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: []); pause(1)
+        keys(app, "files-key", Self.arrows)
+        capture(app, "files-after-return")
+        app.terminate()
+    }
+
+    /// Photographs a drag while the finger holds it: a second of holding lifts the photo.
+    @MainActor
+    func testPhotosDrag() {
+        let app = photos()
+        guard let picture = app.images.allElementsBoundByIndex.first(where: { $0.isHittable && $0.frame.width > 60 && $0.frame.minY > 150 }) else { return }
+        let from = picture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.6))
+
+        from.press(forDuration: 1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 2)
+
+        shot("photos-after-drag")
+        app.terminate()
+    }
+
+    /// Both apps' grids upright and on each side.
+    @MainActor
+    func testSideways() {
+        for (bundle, name) in [("com.apple.mobileslideshow", "photos"), ("com.apple.DocumentsApp", "files")] {
+            XCUIDevice.shared.orientation = .portrait
+            let app = open(bundle)
+            walkWelcome(app, wait: 5)
+            if name == "files" { _ = lab(app) }
+            capture(app, "\(name)-portrait")
+            XCUIDevice.shared.orientation = .landscapeLeft; pause(2.5)
+            capture(app, "\(name)-landscape")
+            app.swipeUp(velocity: .slow); pause(1.5)
+            capture(app, "\(name)-landscape-scrolled")
+            app.terminate()
+        }
+        XCUIDevice.shared.orientation = .portrait
+    }
+}

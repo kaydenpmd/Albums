@@ -1,1 +1,2 @@
-analytics.sh
+settings.sh
+apple.sh
