@@ -45,7 +45,7 @@ run() { # SUFFIX CLASS/TEST...
 }
 keep() { # NAME: Albums' own log, the shared one and the settings, before an uninstall takes them
   local TO="$OUT/kept-$1" F N=0; mkdir -p "$TO"
-  while read -r F; do N=$((N + 1)); echo "$N ${F#*/data/}" >> "$TO/files.txt"; cp "$F" "$TO/$N-$(basename "$F")"; done < <(find "$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Containers" \( -name 'albums.log' -o -name 'ammy*.log' -o -name 'log-outbox.txt' -o -name 'log-waiting.txt' \) 2>/dev/null)
+  while read -r F; do N=$((N + 1)); echo "$N ${F#*/data/}" >> "$TO/files.txt"; cp "$F" "$TO/$N-$(basename "$F")"; done < <(find "$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Containers" \( -name 'albums.log' -o -name 'grid.log' -o -name 'ammy*.log' -o -name 'log-outbox.txt' -o -name 'log-waiting.txt' \) 2>/dev/null)
   cat "$TO/files.txt" 2>/dev/null
 }
 film() { # NAME CLASS/TEST...: a run with a film of the screen

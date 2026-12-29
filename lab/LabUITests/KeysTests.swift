@@ -40,8 +40,12 @@ final class KeysTests: AlbumsTests {
         let albums = covers(app, 6)
         guard albums.count > 5 else { return }
         shot("pointer-0-none")
-        albums[1].hover(); pause(1.5); shot("pointer-1-cover")
-        albums[5].hover(); pause(1.5); shot("pointer-2-another")
+        // The bar's own button shows whether the simulator draws a pointer effect at all.
+        let more = app.buttons["More"].firstMatch
+        for (name, element) in [("bar", more), ("cover", albums[1]), ("bar-again", more), ("another", albums[5])] {
+            log("pointer over \(name)"); element.hover()
+            for n in 1...3 { pause(0.15); shot("pointer-over-\(name)-\(n)") }
+        }
         albums[5].coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.95)).hover(); pause(1.5); shot("pointer-3-artist")
         albums[5].rightClick(); pause(1.8); capture(app, "pointer-4-secondary-click")
         app.typeKey(.escape, modifierFlags: []); pause(1.5)

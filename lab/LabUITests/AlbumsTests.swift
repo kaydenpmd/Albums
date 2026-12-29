@@ -8,7 +8,7 @@ class AlbumsTests: LabCase {
     @MainActor
     func library(_ albums: String? = nil) -> XCUIApplication {
         let app = XCUIApplication(bundleIdentifier: Self.bundle)
-        app.launchArguments = ["-ShareLog", "NO", "-demoAlbumIDs", albums ?? environment["LAB_ALBUMS"] ?? ""]
+        app.launchArguments = ["-ShareLog", "NO", "-UIFocusLoggingEnabled", "YES", "-demoAlbumIDs", albums ?? environment["LAB_ALBUMS"] ?? ""]
         app.launch()
         waitForCovers(app)
         return app

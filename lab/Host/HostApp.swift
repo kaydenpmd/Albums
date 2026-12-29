@@ -8,7 +8,9 @@ struct HostApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if UserDefaults.standard.bool(forKey: "bench") {
+            if let kind = UserDefaults.standard.string(forKey: "grid") {
+                FocusGrid(kind: kind)
+            } else if UserDefaults.standard.bool(forKey: "bench") {
                 Bench()
             } else {
                 ShareLink("Open Share Sheet", item: link)
