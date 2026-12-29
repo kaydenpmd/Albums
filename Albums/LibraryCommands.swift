@@ -2,10 +2,11 @@ import SwiftUI
 
 extension FocusedValues {
     /// Whether the library's Add Album page is open. Nil while it can't open,
-    /// because it's open already or the library is selecting.
+    /// because it's open already, the library is selecting, or the App
+    /// Analytics page is over the library.
     @Entry var isAddingAlbum: Binding<Bool>?
     /// Whether the library's search field has the keyboard. Nil while the Add
-    /// Album page covers the field.
+    /// Album page or the App Analytics page covers the field.
     @Entry var isSearchFocused: FocusState<Bool>.Binding?
 }
 
