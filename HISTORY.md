@@ -286,3 +286,28 @@ These went in with them, because few people would notice:
 The owner got the pictures at 7:35 PM, Select first and then each change beside the released app.
 
 Then Claude found the fault in the line about a link, and the owner got a picture of that fix at 8:40 PM. The owner answered "ship it all" at 12:35 AM on Dec 27, 2026, and 2026.12.27-dev (3f60d19) had it at 12:39 AM. The site got the four new iPad pictures the same night, from run 52038248654. The five iPhone pictures look the same as before, so they stay.
+
+## Dec 29, 2026: App Analytics, ready to release
+
+The owner said yes to the page in Albums on Dec 26, 2026, and again on Dec 29, 2026. The branch `app-analytics` had 16 commits from Dec 22 to 26, 2026. It moved onto 2026.12.27-dev (7b1d2ad) and was compared with Ammy's page, which has been out since 2026.12.26-dev, at Ammy's fb40f6c. The files that the two apps share, `LogSharing.swift`, `LogMessage.swift`, `AppAnalyticsPage.swift`, `BlurStart.swift`, `ProminentWords.swift` and `SigningExpiry.swift`, are the same in both, byte for byte. The rest differs only where Albums does something else:
+
+- Version has a group of its own on Albums' page in the Settings app, because Albums' screen has no rows.
+- The outbox, the copy's number and the last try's time are in the App Group, where the share extension can use them.
+- Albums asks iOS for no permission, so its page doesn't wait for a question from iOS, as Ammy's does.
+- The menu bar's Add Album and Search wait for the answer. Ammy has no commands there.
+
+SwiftUI Pro and Swift Concurrency Pro went over the whole branch. The first two changes below come from them, and the third from Ammy's page:
+
+- **On an iPad, Command-N opened Add Album over the page**, and Don't Share couldn't be pressed until Add Album closed. Both commands are off until the answer.
+- **The log gave the size of each cover and of each lookup's answer in bytes.** Apple's servers give everyone the same file, so its exact size can tell which album it is. The log gives KB.
+- With Increase Contrast on in dark mode, the words on Share with Kayden are black, as Ammy's are. They were white on a light blue.
+
+They also found that the share extension's last lines may miss the shared log. `LogFile.flush()` waits for Albums' own log and not for the outbox, and iOS can end the extension soon after. The wait would go in `LogSharing.swift`, which all three apps share, so it wasn't added here. In the lab below, all 12 lines of a share were in the outbox, the last one too.
+
+**What the lab showed** (iOS 27.2, dark mode, run 52608801141 on the branch `albums-lab`, where logs.kaydenpmd.net leads to the Mac itself, so nothing was sent):
+
+- On an iPhone SE (3rd generation), an iPhone 18 Pro and an iPad Air 11-inch, the page is Ammy's to the pixel, except for the app's name and, on the SE, where the lines after the name end.
+- After Share with Kayden, a try was due when Albums left the screen, and it ended with "no answer after 232 ms, so 1 KB wait for the next try" on the SE. After Don't Share there was no outbox, and the second start didn't ask.
+- For the shared log, a test used a library of 24 albums. It typed a search and a link, deleted an album from its menu and selected two others. Albums' own log named all 24. The shared one had 69 lines with 55 "<private>" in them, and no title, artist, album number, link or typed word.
+- With the build from before the fix, Command-N opened Add Album over the page on the iPad. With the fix, both keys did nothing until Don't Share, and both worked after it.
+- Run 52618799840 photographed Albums' page in the Settings app on the iPhone 18 Pro and the iPad, where the switch was on after Share with Kayden and went off with a tap. The first run couldn't, because Settings' list of apps stays empty for minutes on a new simulator. It also shared an album through iOS's share sheet, which said "Added to Albums".

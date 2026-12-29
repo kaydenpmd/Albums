@@ -39,6 +39,9 @@ struct LibraryView: View {
     /// doesn't. An album that a search hides stays chosen.
     @State private var selection: Set<Album.ID>?
     @State private var isAskingToDeleteChosen = false
+    /// Whether the App Analytics page has its answer. Until then the page is
+    /// over the library, and the menu bar's commands are off.
+    @State private var isAnalyticsAnswered = LogSharing.answer != nil
     /// The width the columns share, up to the 312 pt of two that are 150 pt
     /// wide and the gap between them. A wider screen has the usual columns.
     @State private var columnRoom: CGFloat = 312
@@ -93,8 +96,12 @@ struct LibraryView: View {
             .navigationTitle(selection == nil ? "Albums" : SelectingToolbar.title(choosing: chosen.count, isWide: widthClass == .regular))
             .searchable(text: $searchText, placement: searchPlacement, prompt: "Find in Albums")
             .searchFocused($isSearchFocused)
-            .focusedSceneValue(\.isAddingAlbum, isAddingAlbum || selection != nil ? nil : $isAddingAlbum)
-            .focusedSceneValue(\.isSearchFocused, isAddingAlbum ? nil : $isSearchFocused)
+            .focusedSceneValue(\.isAddingAlbum, isAddingAlbum || selection != nil || !isAnalyticsAnswered ? nil : $isAddingAlbum)
+            .focusedSceneValue(\.isSearchFocused, isAddingAlbum || !isAnalyticsAnswered ? nil : $isSearchFocused)
+            .task {
+                await LogSharing.answered()
+                isAnalyticsAnswered = true
+            }
             .refreshable {
                 LogFile.write("[screen] pulled to refresh")
                 store.reload()
