@@ -95,7 +95,7 @@ final class ArtworkLoader {
             }
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: file, options: .atomic)
-            LogFile.write("[artwork] downloaded the \(storedSize) px cover of \(album.logName) in \(LogFile.milliseconds(since: started)) ms, \(data.count) bytes")
+            LogFile.write("[artwork] downloaded the \(storedSize) px cover of \(album.logName) in \(LogFile.milliseconds(since: started)) ms, \(data.count / 1024) KB")
             return file
         } catch {
             LogFile.write("[artwork] couldn't download or save the \(storedSize) px cover of \(album.logName) after \(LogFile.milliseconds(since: started)) ms: \(error)")

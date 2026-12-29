@@ -142,7 +142,9 @@ struct AlbumMetadataService: Sendable {
         }
 
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        LogFile.write("\(subject) answered \(status) in \(LogFile.milliseconds(since: started)) ms, \(data.count) bytes")
+        // In whole KB, as Ammy's log has a cover's size. A size to the byte
+        // could tell which album this is, in the log Albums shares too.
+        LogFile.write("\(subject) answered \(status) in \(LogFile.milliseconds(since: started)) ms, \(data.count / 1024) KB")
         guard status == 200 else {
             // 400 is the API refusing the request's parameters: a country code
             // ("zz", "419") or an ID it can't read (a 20-digit number). Asking
