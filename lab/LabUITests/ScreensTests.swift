@@ -149,9 +149,10 @@ final class ScreensTests: AlbumsTests {
             app.navigationBars.buttons["Done"].firstMatch.tap(); pause(8)
             if tap(["Close"], in: app, wait: 1) { log("Add Album was still open") }
         }
-        func middle() -> XCUIElement? {
+        /// From the tree's own frames, because XCUITest stops at an album that has no point to touch.
+        func middle() -> (any XCUIElementSnapshot)? {
             let page = app.windows.firstMatch.frame
-            return covers(app).min { abs($0.frame.midY - page.midY) < abs($1.frame.midY - page.midY) }
+            return albumsOnScreen(app).min { abs($0.frame.midY - page.midY) < abs($1.frame.midY - page.midY) }
         }
         say("01-top"); add("1652998965"); say("02-added")
         scroll(app, by: 0.6, times: 3); say("03-middle"); add("1658584952"); say("04-added-further-down")
@@ -159,13 +160,15 @@ final class ScreensTests: AlbumsTests {
             turn(.landscapeLeft); say("05-left"); turn(.portrait); say("06-portrait")
             app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.012)).tap(); pause(2.5); say("07-status-bar")
             turn(.landscapeLeft); say("08-left"); turn(.portrait); say("09-portrait")
+            scroll(app, by: 0.3, times: 1); say("09a-little"); turn(.landscapeLeft); say("09b-left"); turn(.portrait); say("09c-portrait")
             scroll(app, by: 0.6, times: 3); say("10-middle"); turn(.landscapeLeft); say("11-left")
         }
         if let album = middle() {
-            log("changes deletes \(album.label.prefix(24))"); album.press(forDuration: 1.2); pause(1.5)
+            log("changes deletes \(album.label.prefix(24))")
+            app.buttons.matching(NSPredicate(format: "label == %@", album.label)).firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(forDuration: 1.2); pause(1.5)
             tap(["Delete from Library"], in: app); tap(["Delete Album"], in: app); pause(1); say("12-deleted")
         }
-        if turns { turn(.portrait); say("13-portrait"); turn(.landscapeLeft); say("14-left") }
+        if turns { turn(.portrait); say("13-portrait"); turn(.landscapeLeft); say("14-left"); scroll(app, by: 0.5, times: 1); say("14a-scrolled"); turn(.portrait); say("14b-portrait"); turn(.landscapeLeft); say("14c-left") }
         add("1703356590"); say("15-added")
         if tap(["More"], in: app) { tap(["Title"], in: app); pause(1); say("16-by-title") }
         if turns { turn(.portrait); say("17-portrait"); turn(.landscapeLeft); say("18-left") }
