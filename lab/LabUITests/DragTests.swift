@@ -92,25 +92,6 @@ final class DragTests: AlbumsTests {
         log("moved a window from \(frame) to \(app.windows.firstMatch.frame)")
     }
 
-    /// Opens an app with its icon in the Dock, which puts its window beside the ones that are there. `launch` shows it alone.
-    @MainActor
-    private func openFromDock(_ name: String) -> Bool {
-        func icon() -> XCUIElement? {
-            springboard.icons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex.filter(\.isHittable).max { $0.frame.minY < $1.frame.minY }
-        }
-        if icon() == nil {
-            // A short swipe up from the bottom edge shows the Dock over an app.
-            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.999))
-                .press(forDuration: 0.05, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.93)), withVelocity: .slow, thenHoldForDuration: 0.3)
-            pause(1.5)
-        }
-        shot("dock-\(name)")
-        log("icons: \(springboard.icons.allElementsBoundByIndex.map { "\($0.label) \($0.frame) \($0.isHittable)" })")
-        guard let icon = icon() else { return false }
-        icon.tap(); pause(4)
-        return true
-    }
-
     /// A cover dragged out of the library's window onto the Home Screen behind it, where iPadOS opens a link in a window of its own.
     @MainActor
     func testDragToHomeScreen() {
@@ -142,33 +123,52 @@ final class DragTests: AlbumsTests {
         alert.buttons.firstMatch.tap(); pause(1)
     }
 
-    /// Albums in one window and the bench in another, both on the screen: links and text from the bench into the library, and a cover from the library to the bench.
+    /// The albums of the library, with or without their covers.
     @MainActor
-    func testTwoWindows() {
+    private func albums(_ app: XCUIApplication) -> XCUIElementQuery {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'album'"))
+    }
+
+    /// Albums in one window and Safari in another. A cover dropped on the wallpaper opens Safari beside Albums. Then links go from a page in Safari into the library, and a cover goes from the library onto that page. Albums' own library, with what testDragAcross added.
+    @MainActor
+    func testBesideSafari() {
         turn(.portrait)
-        let app = library(), width = springboard.frame.width
-        resize(app, to: 0.48, 0.6); resize(app, to: 0.48, 0.6)
-        move(app, by: CGVector(dx: 8 - app.windows.firstMatch.frame.minX, dy: 40 - app.windows.firstMatch.frame.minY)); shot("windows-1-albums")
-        let bench = bench()
-        resize(bench, to: 0.48, 0.6); resize(bench, to: 0.48, 0.6)
-        move(bench, by: CGVector(dx: width - 8 - bench.windows.firstMatch.frame.maxX, dy: 40 - bench.windows.firstMatch.frame.minY)); shot("windows-2-bench")
-        if !openFromDock("Albums") {
-            log("no Albums in the Dock"); app.activate(); pause(3)
+        let app = XCUIApplication(bundleIdentifier: Self.bundle), safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        app.launchArguments = ["-ShareLog", "NO"]
+        app.launch(); pause(4)
+        resize(app, to: 0.5, 0.5); resize(app, to: 0.5, 0.5)
+        let frame = app.windows.firstMatch.frame
+        move(app, by: CGVector(dx: 12 - frame.minX, dy: 40 - frame.minY)); shot("beside-1-window")
+        guard albums(app).count > 0 else { return log("no album to drag") }
+        let right = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.7))
+        drag(from: middle(albums(app).element(boundBy: 0)), to: right, "a cover to the wallpaper"); pause(10); shot("beside-2-opened")
+        write("0 http://localhost:8123/links.html", to: "switch"); pause(12); shot("beside-3-page")
+        let window = app.windows.firstMatch.frame
+        log("Albums is at \(window), Safari at \(safari.windows.firstMatch.frame), its links: \(safari.links.allElementsBoundByIndex.map { "\($0.label) \($0.frame)" })")
+        for name in ["An album", "A song", "A web page"] {
+            let link = safari.links[name].firstMatch
+            guard link.exists else { log("no link \(name)"); continue }
+            drag(from: middle(link, 0.5), to: springboard.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: window.midX, dy: window.maxY - 70)), "\(name) from Safari into the library"); pause(3)
+            shot("beside-4-\(name.replacingOccurrences(of: " ", with: "-"))"); closeAlert(app)
+            log("in the library: \(albumsOnScreen(app).map(\.label))")
         }
-        shot("windows-3-both")
-        log("the bench is at \(bench.windows.firstMatch.frame) and Albums at \(app.windows.firstMatch.frame)")
-        for name in ["Song link", "Text"] {
-            let item = bench.staticTexts[name].firstMatch
-            guard item.exists, let target = covers(app).last else { log("no \(name), or no cover"); continue }
-            drag(from: middle(item, 0.5), to: middle(target), "\(name) onto the library"); pause(2)
-            shot("windows-drop-\(name.replacingOccurrences(of: " ", with: "-"))"); closeAlert(app)
+        drag(from: middle(albums(app).element(boundBy: 0)), to: right, "a cover onto Safari's page"); pause(10); shot("beside-5-in-safari")
+        log("Safari's fields: \(safari.textFields.allElementsBoundByIndex.map { "\($0.label) \($0.value ?? "")" }), \(safari.buttons.matching(NSPredicate(format: "label CONTAINS 'ddress'")).allElementsBoundByIndex.map { "\($0.label) \($0.value ?? "")" })")
+        app.terminate(); safari.terminate()
+    }
+
+    /// Which albums stay on the screen when a window gets narrower and wide again.
+    @MainActor
+    func testWindowPlace() {
+        turn(.portrait)
+        let app = library()
+        scroll(app, by: 0.6, times: 3)
+        for (step, width) in [(1, 0.995), (2, 0.7), (3, 0.45), (4, 0.7), (5, 0.995)] {
+            resize(app, to: width, 0.995)
+            log("place window \(step): " + albumsOnScreen(app).map { "\($0.label.prefix(24)) \(Int($0.frame.minY))" }.joined(separator: "; "))
+            shot("place-window-\(step)")
         }
-        if let cover = covers(app).first {
-            log("dragging '\(cover.label)' to the bench")
-            drag(from: middle(cover), to: middle(bench.staticTexts["got"].firstMatch, 0.5), "a cover to the bench")
-            shot("windows-out-one"); log("the bench got: \(bench.staticTexts["got"].firstMatch.label)")
-        }
-        bench.terminate(); app.terminate()
+        app.terminate()
     }
 
     /// A drag held still while the other app comes to the front, as a person brings it there with another finger. The script outside opens the app that `switch` names, after so many seconds.
@@ -176,7 +176,7 @@ final class DragTests: AlbumsTests {
     private func carry(_ from: XCUICoordinate, to bundle: String, _ name: String) {
         log("carrying \(name) to \(bundle)")
         write("4 \(bundle)", to: "switch")
-        from.press(forDuration: 1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)), withVelocity: .slow, thenHoldForDuration: 8)
+        from.press(forDuration: 1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)), withVelocity: .slow, thenHoldForDuration: 12)
         pause(5)
         shot("across-\(name)")
     }
@@ -189,7 +189,7 @@ final class DragTests: AlbumsTests {
         app.launchArguments = ["-ShareLog", "NO"]
         app.launch(); pause(4)
         let bench = bench(), got = bench.staticTexts["got"].firstMatch
-        for name in ["Album link", "Song link", "Text with a link", "Text", "Saved album"] {
+        for name in ["Album link", "Song link", "Text with a link", "Saved album", "Text", "Web page"] {
             bench.activate(); pause(2)
             carry(middle(bench.staticTexts[name].firstMatch, 0.5), to: Self.bundle, name.replacingOccurrences(of: " ", with: "-"))
             closeAlert(app)
@@ -197,14 +197,15 @@ final class DragTests: AlbumsTests {
         }
         app.activate(); pause(3)
         capture(app, "across-library")
-        let albums = app.buttons.matching(identifier: "album")
+        let albums = albums(app)
         guard albums.count > 0 else { return log("no album to drag out") }
         carry(middle(albums.element(boundBy: 0)), to: host, "out-one"); log("the bench got: \(got.label)")
         app.activate(); pause(2)
         if tap(["More"], in: app), tap(["Select"], in: app) {
-            for index in 0..<min(albums.count, 3) { albums.element(boundBy: index).tap(); pause(0.7) }
+            let count = min(albums.count, 3)
+            for index in 0..<count { albums.element(boundBy: index).tap(); pause(0.7) }
             shot("across-chosen")
-            carry(middle(albums.element(boundBy: 1)), to: host, "out-three"); log("the bench got: \(got.label)")
+            carry(middle(albums.element(boundBy: count - 1)), to: host, "out-\(count)-chosen"); log("the bench got: \(got.label)")
         }
         bench.terminate(); app.terminate()
     }

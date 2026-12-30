@@ -30,9 +30,9 @@ struct Bench: View {
     @State private var got = "nothing yet"
 
     static let links = [
-        "Album link": "https://music.apple.com/us/album/1452859406",
+        "Album link": "https://music.apple.com/us/album/1871258329",
         "Song link": "https://music.apple.com/us/album/1440881047?i=1440881710",
-        "Saved album": "https://music.apple.com/us/album/6766353206",
+        "Saved album": "https://music.apple.com/us/album/1753900450",
         "Web page": "https://www.apple.com/music/",
     ]
     static let texts = ["Text with a link": "Listen on Apple Music: https://music.apple.com/us/album/617154241", "Text": "Just words"]
