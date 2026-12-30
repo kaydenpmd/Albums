@@ -23,10 +23,24 @@ final class AmmyTests: SidesCase {
         let connected = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH ', Connected'")).firstMatch
         let deadline = Date().addingTimeInterval(45)
         while !connected.exists && Date() < deadline { answerSystemQuestion(["Allow", "OK"], wait: 0.5) }
-        let playing = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Now Playing' AND NOT label CONTAINS 'Not Playing'")).firstMatch.waitForExistence(timeout: 20)
+        // The section's title says Now Playing since Dec 30, 2026, so the card is found by its artist.
+        let playing = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Cardi B'")).firstMatch.waitForExistence(timeout: 20)
         log("Ammy is \(connected.exists ? "connected" : "not connected") and \(playing ? "shows the song" : "shows no song")")
         pause(2.5)
         return app
+    }
+
+    /// Drags the page until the field is clear of the buttons over the foot of the screen, which would take the tap.
+    @MainActor
+    private func reachField(_ field: XCUIElement, in app: XCUIApplication, _ name: String) -> Bool {
+        for _ in 0..<9 {
+            let bar = ["Stop", "Start", "Restart"].map { app.buttons[$0].firstMatch }.filter(\.exists).map(\.frame.minY).min() ?? .infinity
+            if field.exists, field.frame.maxY < bar - 6, field.frame.minY > 20 { break }
+            scroll(app, by: field.exists && field.frame.minY <= 20 ? -0.12 : 0.12)
+        }
+        let there = field.exists && field.isHittable
+        log("\(name) is \(there ? "in reach at \(field.frame)" : "out of reach")")
+        return there
     }
 
     /// The App Analytics page of a new install. Nobody answers it here.
@@ -86,7 +100,7 @@ final class AmmyTests: SidesCase {
         for (tag, to) in each {
             hold(to); toTop(app)
             let url = app.textFields["URL"].firstMatch
-            guard reach(url, in: app, "the URL field") else { continue }
+            guard reachField(url, in: app, "the URL field") else { continue }
             edit(url, in: app); capture(app, "url-\(tag)"); places(app, "url-\(tag)")
             url.typeText("x"); pause(1); capture(app, "url-typed-\(tag)"); places(app, "url-typed-\(tag)")
             url.typeText("\n"); pause(1.5); capture(app, "key-\(tag)"); places(app, "key-\(tag)")
@@ -96,9 +110,10 @@ final class AmmyTests: SidesCase {
         }
         if ways.count > 1 {
             hold(.portrait); toTop(app)
-            edit(app.textFields["URL"].firstMatch, in: app)
+            edit(app.textFields["URL"].firstMatch, in: app); capture(app, "url-turned-upright"); places(app, "url-turned-upright")
             hold(.landscapeLeft); capture(app, "url-turned-left"); places(app, "url-turned-left")
-            hold(.portrait); capture(app, "url-turned-again")
+            hold(.landscapeRight); capture(app, "url-turned-right"); places(app, "url-turned-right")
+            hold(.portrait); capture(app, "url-turned-again"); places(app, "url-turned-again")
             app.textFields["URL"].firstMatch.typeText("\n"); pause(1)
             let key = app.secureTextFields["Key"].firstMatch
             if key.exists { key.typeText("\n"); pause(1.5) }
@@ -133,7 +148,7 @@ final class AmmyTests: SidesCase {
             for (tag, to) in each {
                 hold(to); toTop(app)
                 if tap(["Clear"], in: app) { capture(app, "clear-\(tag)"); places(app, "clear-\(tag)"); tapAt(app, 0.2, 0.9) }
-                menu(of: app.cells.element(boundBy: 0), in: app, "entry-menu-\(tag)")
+                menu(of: app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Connection Refused'")).firstMatch, in: app, "entry-menu-\(tag)")
             }
             if ways.count > 1 { hold(.landscapeLeft); tap(["Failures"], in: app); capture(app, "history-failures-left"); scroll(app, by: 0.5, times: 4); capture(app, "history-end-left") }
         }
@@ -148,9 +163,16 @@ final class AmmyTests: SidesCase {
         pause(2)
         around(app, "empty"); hold(.portrait)
         app.terminate()
-        app = launch(["-relay_endpoint", "example.com"] + song)
-        pause(3)
-        if tap(["Stop"], in: app, wait: 1) { log("it had started by itself") }
+        // Typed, because Ammy starts by itself with an address that comes as an argument.
+        app = launch(["-relay_endpoint", ""] + song)
+        pause(2)
+        let url = app.textFields["URL"].firstMatch
+        if reachField(url, in: app, "the URL field") {
+            edit(url, in: app); url.typeText("example.com\n"); pause(1)
+            let key = app.secureTextFields["Key"].firstMatch
+            if key.exists { key.typeText("\n"); pause(1.5) }
+        }
+        toTop(app)
         if tap(["Start"], in: app) {
             if app.alerts.firstMatch.waitForExistence(timeout: 10) { around(app, "https-alert") } else { log("no question about HTTPS") }
             hold(.portrait); tap(["Cancel"], in: app)
@@ -177,6 +199,24 @@ final class AmmyTests: SidesCase {
         }
     }
 
+    /// The lab's other choice: the buttons over the keyboard on an iPhone's side, as they are upright.
+    @MainActor
+    func testAbove() {
+        let app = launch(["-relay_endpoint", ""] + song + ["-labAbove"])
+        pause(2)
+        for (tag, to) in each {
+            hold(to); toTop(app)
+            let url = app.textFields["URL"].firstMatch
+            guard reachField(url, in: app, "the URL field") else { continue }
+            edit(url, in: app); capture(app, "above-url-\(tag)"); places(app, "above-url-\(tag)")
+            url.typeText("\n"); pause(1); capture(app, "above-key-\(tag)")
+            let key = app.secureTextFields["Key"].firstMatch
+            if key.exists { key.typeText("\n"); pause(1.5) }
+        }
+        hold(.portrait)
+        app.terminate()
+    }
+
     /// The largest text size: the main screen, its end, both buttons, and a field being edited.
     @MainActor
     func testLarge() {
@@ -185,7 +225,7 @@ final class AmmyTests: SidesCase {
         for (tag, to) in each.reversed() {
             hold(to); toTop(app)
             let url = app.textFields["URL"].firstMatch
-            guard reach(url, in: app, "the URL field") else { continue }
+            guard reachField(url, in: app, "the URL field") else { continue }
             edit(url, in: app); url.typeText("x"); pause(1); capture(app, "large-url-\(tag)"); places(app, "large-url-\(tag)")
             url.typeText("\n"); pause(1)
             let key = app.secureTextFields["Key"].firstMatch
