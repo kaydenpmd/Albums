@@ -1,0 +1,3 @@
+sides-26.sh
+upright-ammy.sh
+upright-nuzzle.sh

@@ -99,8 +99,8 @@ final class AmmyTests: SidesCase {
         let app = sending()
         for (tag, to) in each {
             hold(to); toTop(app)
-            let url = app.textFields["URL"].firstMatch
-            guard reachField(url, in: app, "the URL field") else { continue }
+            let url = app.textFields["Address"].firstMatch
+            guard reachField(url, in: app, "the Address field") else { continue }
             edit(url, in: app); capture(app, "url-\(tag)"); places(app, "url-\(tag)")
             url.typeText("x"); pause(1); capture(app, "url-typed-\(tag)"); places(app, "url-typed-\(tag)")
             url.typeText("\n"); pause(1.5); capture(app, "key-\(tag)"); places(app, "key-\(tag)")
@@ -110,11 +110,11 @@ final class AmmyTests: SidesCase {
         }
         if ways.count > 1 {
             hold(.portrait); toTop(app)
-            edit(app.textFields["URL"].firstMatch, in: app); capture(app, "url-turned-upright"); places(app, "url-turned-upright")
+            edit(app.textFields["Address"].firstMatch, in: app); capture(app, "url-turned-upright"); places(app, "url-turned-upright")
             hold(.landscapeLeft); capture(app, "url-turned-left"); places(app, "url-turned-left")
             hold(.landscapeRight); capture(app, "url-turned-right"); places(app, "url-turned-right")
             hold(.portrait); capture(app, "url-turned-again"); places(app, "url-turned-again")
-            app.textFields["URL"].firstMatch.typeText("\n"); pause(1)
+            app.textFields["Address"].firstMatch.typeText("\n"); pause(1)
             let key = app.secureTextFields["Key"].firstMatch
             if key.exists { key.typeText("\n"); pause(1.5) }
         }
@@ -166,8 +166,8 @@ final class AmmyTests: SidesCase {
         // Typed, because Ammy starts by itself with an address that comes as an argument.
         app = launch(["-relay_endpoint", ""] + song)
         pause(2)
-        let url = app.textFields["URL"].firstMatch
-        if reachField(url, in: app, "the URL field") {
+        let url = app.textFields["Address"].firstMatch
+        if reachField(url, in: app, "the Address field") {
             edit(url, in: app); url.typeText("example.com\n"); pause(1)
             let key = app.secureTextFields["Key"].firstMatch
             if key.exists { key.typeText("\n"); pause(1.5) }
@@ -206,8 +206,8 @@ final class AmmyTests: SidesCase {
         pause(2)
         for (tag, to) in each {
             hold(to); toTop(app)
-            let url = app.textFields["URL"].firstMatch
-            guard reachField(url, in: app, "the URL field") else { continue }
+            let url = app.textFields["Address"].firstMatch
+            guard reachField(url, in: app, "the Address field") else { continue }
             edit(url, in: app); capture(app, "above-url-\(tag)"); places(app, "above-url-\(tag)")
             url.typeText("\n"); pause(1); capture(app, "above-key-\(tag)")
             let key = app.secureTextFields["Key"].firstMatch
@@ -224,8 +224,8 @@ final class AmmyTests: SidesCase {
         around(app, "large"); hold(.portrait)
         for (tag, to) in each.reversed() {
             hold(to); toTop(app)
-            let url = app.textFields["URL"].firstMatch
-            guard reachField(url, in: app, "the URL field") else { continue }
+            let url = app.textFields["Address"].firstMatch
+            guard reachField(url, in: app, "the Address field") else { continue }
             edit(url, in: app); url.typeText("x"); pause(1); capture(app, "large-url-\(tag)"); places(app, "large-url-\(tag)")
             url.typeText("\n"); pause(1)
             let key = app.secureTextFields["Key"].firstMatch

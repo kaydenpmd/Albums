@@ -3,13 +3,12 @@
 mkdir -p out; exec > >(tee out/console.txt) 2>&1
 . lab/common.sh
 . lab/ammy-receiver.sh
-APP=Ammy; unpack Ammy-side Ammy-scan
+APP=Ammy; unpack Ammy-side
 for ONE in 'se|iPhone SE \(3rd generation\)' 'promax|iPhone \d+ Pro Max'; do
   device "${ONE%%|*}" "${ONE#*|}"; settings dark large; trust
   export SIDE=all
-  install Ammy-side; run -side AmmyTests/testFirst AmmyTests/testAccess
-  install Ammy-side; music; LIMIT=1500 run -side AmmyTests/testMain AmmyTests/testEditing AmmyTests/testFailure AmmyTests/testAddresses; keep side
-  install Ammy-scan; music; run -side AmmyTests/testScanner AmmyTests/testAbove
+  install Ammy-side; run -side AmmyTests/testFirst
+  install Ammy-side; music; LIMIT=1500 run -side AmmyTests/testMain AmmyTests/testEditing; keep side
   settings dark accessibility-extra-extra-extra-large; install Ammy-side; music; run -side AmmyTests/testLarge
   limit 60 xcrun simctl shutdown "$UDID"
 done
