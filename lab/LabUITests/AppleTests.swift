@@ -97,4 +97,48 @@ final class AppleTests: LabCase {
         }
         XCUIDevice.shared.orientation = .portrait
     }
+
+    /// Photos upright, scrolled, turned and turned back, and its Select both ways.
+    @MainActor
+    func testTurningPhotos() {
+        turn(.portrait)
+        let app = photos()
+        scroll(app, by: -0.4, times: 4)
+        capture(app, "photos-turn-1-portrait")
+        turn(.landscapeLeft); capture(app, "photos-turn-2-left")
+        turn(.portrait); capture(app, "photos-turn-3-portrait")
+        if tap(["Select"], in: app) {
+            let pictures = app.images.allElementsBoundByIndex.filter { $0.isHittable && $0.frame.width > 40 && $0.frame.minY > 200 }
+            for picture in pictures.prefix(2) { picture.tap(); pause(0.7) }
+            capture(app, "photos-select-portrait")
+            turn(.landscapeLeft); capture(app, "photos-select-left")
+        }
+        turn(.portrait)
+        app.terminate()
+    }
+
+    /// The same in a folder of sixty pictures in Files.
+    @MainActor
+    func testTurningFiles() {
+        turn(.portrait)
+        let app = open("com.apple.DocumentsApp")
+        walkWelcome(app, wait: 3)
+        for label in ["Browse", "On My iPhone", "Lab"] { tap([label], prefixes: [label], in: app, wait: 5) }
+        capture(app, "files-turn-0-portrait")
+        turn(.landscapeLeft); capture(app, "files-turn-0-left")
+        turn(.portrait)
+        scroll(app, by: 0.4, times: 3)
+        capture(app, "files-turn-1-portrait")
+        turn(.landscapeLeft); capture(app, "files-turn-2-left")
+        scroll(app, by: 0.4); capture(app, "files-turn-2-left-scrolled"); scroll(app, by: -0.4)
+        turn(.portrait); capture(app, "files-turn-3-portrait")
+        if tap(["More"], prefixes: ["More"], in: app), tap(["Select"], in: app) {
+            let pictures = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'Picture'")).allElementsBoundByIndex.filter(\.isHittable)
+            for picture in pictures.prefix(2) { picture.tap(); pause(0.7) }
+            capture(app, "files-select-portrait")
+            turn(.landscapeLeft); capture(app, "files-select-left")
+        }
+        turn(.portrait)
+        app.terminate()
+    }
 }

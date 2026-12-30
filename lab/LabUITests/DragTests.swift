@@ -92,30 +92,71 @@ final class DragTests: AlbumsTests {
         log("moved a window from \(frame) to \(app.windows.firstMatch.frame)")
     }
 
-    /// Albums in one window and the bench in another, both on the screen: a link from the bench into the library, and a cover from the library to the bench.
+    /// Opens an app with its icon in the Dock, which puts its window beside the ones that are there. `launch` shows it alone.
+    @MainActor
+    private func openFromDock(_ name: String) -> Bool {
+        let icons = springboard.icons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex
+        log("icons named \(name): \(icons.map { "\($0.frame) \($0.isHittable)" })")
+        guard let icon = icons.filter(\.isHittable).max(by: { $0.frame.minY < $1.frame.minY }) else { return false }
+        icon.tap(); pause(4)
+        return true
+    }
+
+    /// A cover dragged out of the library's window onto the Home Screen behind it, where iPadOS opens a link in a window of its own.
+    @MainActor
+    func testDragToHomeScreen() {
+        turn(.landscapeLeft)
+        let app = library()
+        resize(app, to: 0.5, 0.9); resize(app, to: 0.5, 0.9)
+        let frame = app.windows.firstMatch.frame
+        move(app, by: CGVector(dx: 12 - frame.minX, dy: 0))
+        shot("home-1-window")
+        guard let cover = covers(app).last else { return }
+        log("dragging '\(cover.label)'")
+        drag(from: middle(cover), to: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)), "a cover to the Home Screen")
+        pause(6); shot("home-2-dropped"); pause(8); shot("home-3-later")
+        turn(.portrait)
+    }
+
+    /// Albums in one window and the bench in another, both on the screen: links and text from the bench into the library, and a cover from the library to the bench.
     @MainActor
     func testTwoWindows() {
         turn(.landscapeLeft)
         let app = library()
-        resize(app, to: 0.6, 0.85); shot("windows-1")
-        move(app, by: CGVector(dx: 260, dy: 0)); shot("windows-2")
-        let place = app.windows.firstMatch.frame
-        let cover = covers(app).last?.frame ?? .zero
+        resize(app, to: 0.5, 0.9); resize(app, to: 0.5, 0.9); shot("windows-1-albums")
         let bench = XCUIApplication()
         bench.launchArguments = ["-bench", "YES"]
-        bench.launch(); pause(3); shot("windows-3")
-        resize(bench, to: 0.36, 0.7); shot("windows-4")
-        move(bench, by: CGVector(dx: 24 - bench.windows.firstMatch.frame.minX, dy: 0)); shot("windows-5")
-        let screen = springboard.coordinate(withNormalizedOffset: .zero)
-        for name in ["Song link", "Text"] {
+        bench.launch(); pause(3)
+        resize(bench, to: 0.34, 0.7); resize(bench, to: 0.34, 0.7)
+        move(bench, by: CGVector(dx: 12 - bench.windows.firstMatch.frame.minX, dy: 0)); shot("windows-2-bench")
+        guard openFromDock("Albums") else { log("no Albums in the Dock"); return }
+        shot("windows-3-both")
+        let screen = springboard.frame.width
+        if app.windows.firstMatch.frame.width > screen * 0.62 { resize(app, to: 0.97, 0.9); shot("windows-4-smaller") }
+        move(app, by: CGVector(dx: screen - 12 - app.windows.firstMatch.frame.maxX, dy: 0)); shot("windows-5-placed")
+        log("the bench is at \(bench.windows.firstMatch.frame) and Albums at \(app.windows.firstMatch.frame)")
+        for name in ["Song link", "Text with a link", "Text", "Saved album"] {
             let item = bench.staticTexts[name].firstMatch
-            guard item.exists else { log("no \(name)"); continue }
-            drag(from: middle(item, 0.5), to: screen.withOffset(CGVector(dx: place.maxX - 60, dy: place.midY)), "\(name) to \(place)")
-            shot("windows-drop-\(name.prefix(4))")
+            guard item.exists, let target = covers(app).last else { log("no \(name), or no cover"); continue }
+            drag(from: middle(item, 0.5), to: middle(target), "\(name) onto the library"); pause(2)
+            shot("windows-drop-\(name.replacingOccurrences(of: " ", with: "-"))")
+            let close = app.alerts.buttons.firstMatch
+            if close.exists { log("alert '\(app.alerts.firstMatch.label)' \(app.alerts.staticTexts.allElementsBoundByIndex.map(\.label))"); close.tap(); pause(1) }
         }
-        drag(from: screen.withOffset(CGVector(dx: cover.midX, dy: cover.midY)), to: middle(bench.staticTexts["got"].firstMatch, 0.5), "a cover at \(cover) to the bench")
-        shot("windows-out"); log("the bench got: \(bench.staticTexts["got"].firstMatch.label)")
-        bench.terminate(); app.activate(); pause(2); capture(app, "windows-after"); app.terminate()
+        if let cover = covers(app).last {
+            log("dragging '\(cover.label)' to the bench")
+            drag(from: middle(cover), to: middle(bench.staticTexts["got"].firstMatch, 0.5), "a cover to the bench")
+            shot("windows-out-one"); log("the bench got: \(bench.staticTexts["got"].firstMatch.label)")
+        }
+        if tap(["More"], in: app), tap(["Select"], in: app) {
+            let albums = covers(app, 6)
+            for album in albums.prefix(3) { album.tap(); pause(0.7) }
+            if albums.count > 2 {
+                drag(from: middle(albums[1]), to: middle(bench.staticTexts["got"].firstMatch, 0.5), "three chosen ones to the bench")
+                shot("windows-out-three"); log("the bench got: \(bench.staticTexts["got"].firstMatch.label)")
+            }
+        }
+        bench.terminate(); app.terminate()
         turn(.portrait)
     }
 }

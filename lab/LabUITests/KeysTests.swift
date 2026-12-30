@@ -33,6 +33,31 @@ final class KeysTests: AlbumsTests {
         app.terminate()
     }
 
+    /// Starts Select, and the script outside presses the keys.
+    @MainActor
+    func testSelectWait() {
+        let app = library()
+        guard tap(["More"], in: app), tap(["Select"], in: app) else { return }
+        handOver("select")
+        capture(app, "keys-select-after")
+        app.terminate()
+    }
+
+    /// The mouse button held down on things, for a film: the bar's button, a cover, and the words under one.
+    @MainActor
+    func testPointerHeld() {
+        let app = library()
+        let albums = covers(app, 6)
+        guard albums.count > 5 else { return }
+        for (name, place) in [("bar", app.buttons["More"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))), ("cover", albums[1].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))), ("words", albums[2].coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.95)))] {
+            log("the mouse button held on \(name)")
+            place.click(forDuration: 0.4, thenDragTo: place)
+            pause(1.5); shot("pointer-held-\(name)")
+            if app.state != .runningForeground { app.activate(); pause(2) }
+        }
+        app.terminate()
+    }
+
     @MainActor
     func testPointer() {
         turn(side)

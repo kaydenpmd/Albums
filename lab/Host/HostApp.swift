@@ -9,7 +9,10 @@ struct HostApp: App {
     var body: some Scene {
         WindowGroup {
             if let kind = UserDefaults.standard.string(forKey: "grid") {
-                FocusGrid(kind: kind)
+                Group {
+                    if kind == "pointer" { PointerPage().ignoresSafeArea() } else { FocusGrid(kind: kind) }
+                }
+                .onAppear { KeyboardState.start() }
             } else if UserDefaults.standard.bool(forKey: "bench") {
                 Bench()
             } else {

@@ -161,6 +161,27 @@ class LabCase: XCTestCase {
         pause(1.5)
     }
 
+    /// Drags the page by a part of its window's height, up when `part` is over 0. On a Pro Max on its side `swipeUp` moved nothing.
+    @MainActor
+    func scroll(_ app: XCUIApplication, by part: CGFloat, times: Int = 1) {
+        let window = app.windows.firstMatch
+        for _ in 0..<times {
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55 + part / 2))
+                .press(forDuration: 0.03, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55 - part / 2)), withVelocity: .default, thenHoldForDuration: 0.1)
+            pause(0.5)
+        }
+        pause(1)
+    }
+
+    /// Says to the script outside that it can go on, by leaving ready-NAME, and waits until it leaves done-NAME.
+    @MainActor
+    func handOver(_ name: String, wait: TimeInterval = 150) {
+        write("ready", to: "ready-\(name)")
+        let deadline = Date().addingTimeInterval(wait), done = out.appending(path: "done-\(name)").path(percentEncoded: false)
+        while !FileManager.default.fileExists(atPath: done) && Date() < deadline { pause(0.5) }
+        log("\(name) is over")
+    }
+
     /// Closes a question that iOS draws beside what it's about, which has no Cancel, with a tap on the larger part of the page that it leaves free.
     @MainActor
     func dismissQuestion(_ app: XCUIApplication) {
