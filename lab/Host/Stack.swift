@@ -57,7 +57,10 @@ final class StackController: UIViewController, UIDragInteractionDelegate, UICont
 
     func dragInteraction(_ interaction: UIDragInteraction, itemsForBeginning session: any UIDragSession) -> [UIDragItem] {
         guard let touched = covers.firstIndex(where: { $0 === interaction.view }) else { return [] }
-        return ([touched] + covers.indices.filter { $0 != touched }).map { index in
+        // The later ways, Dec 30, 2026, 7 AM: view gives the touched cover itself, viewnil with nothing for the others, touchednil nothing for the touched one, single and singlenil are one cover, and many is 60.
+        let others = covers.indices.filter { $0 != touched }, began = ContinuousClock.now
+        GridLog.write("\(kind): asked for the items")
+        return ([touched] + (kind.hasPrefix("single") ? [] : kind == "many" ? (0..<59).map { others[$0 % 2] } : others)).enumerated().map { place, index in
             let item = UIDragItem(itemProvider: NSItemProvider(object: NSURL(string: "https://example.com/\(index + 1)")!))
             item.localObject = index
             switch kind {
@@ -66,6 +69,13 @@ final class StackController: UIViewController, UIDragInteractionDelegate, UICont
             case "all", "both": item.previewProvider = { UIDragPreview(view: self.copy(of: index), parameters: self.parameters) }
             case "allnil": item.previewProvider = { index == 1 ? nil : UIDragPreview(view: self.copy(of: index), parameters: self.parameters) }
             case "plain": item.previewProvider = { UIDragPreview(view: self.copy(of: index)) }
+            case "view", "viewnil", "touchednil", "single", "singlenil", "many":
+                item.previewProvider = {
+                    GridLog.write("\(self.kind): picture \(place) asked for \(began.duration(to: .now)) after the items")
+                    let ofTouched = index == touched
+                    if ofTouched ? self.kind.hasSuffix("ednil") || self.kind == "singlenil" : self.kind == "viewnil" { return nil }
+                    return UIDragPreview(view: ofTouched ? self.covers[index] : self.copy(of: index), parameters: self.parameters)
+                }
             default: break
             }
             return item

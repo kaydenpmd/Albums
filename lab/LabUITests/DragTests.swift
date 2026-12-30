@@ -27,6 +27,37 @@ final class DragTests: AlbumsTests {
         }
     }
 
+    @MainActor
+    func testStackTwo() {
+        turn(.portrait)
+        for kind in ["viewm", "viewnilm", "touchednilm", "singlem", "singlenilm", "manym"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-stack", kind]
+            app.launch(); pause(2); log("stack \(kind)")
+            middle(app.descendants(matching: .any)["cover 3"].firstMatch).press(forDuration: 1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.7)), withVelocity: .slow, thenHoldForDuration: 4)
+            pause(1); app.terminate()
+        }
+    }
+
+    /// As testDragChosen, but Albums was in the background first, where iOS empties its memory of covers. Then every album at once.
+    @MainActor
+    func testDragAfterBackground() {
+        turn(.portrait)
+        let app = library(), air = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.7))
+        XCUIDevice.shared.press(.home); pause(4); app.activate(); pause(3)
+        guard let one = covers(app, 1).first else { return log("no album") }
+        log("one album"); middle(one).press(forDuration: 1, thenDragTo: air, withVelocity: .slow, thenHoldForDuration: 4); pause(2)
+        guard tap(["More"], in: app), tap(["Select"], in: app) else { return log("no Select") }
+        let albums = covers(app, 8), chosen = [0, 4, 7].filter { $0 < albums.count }.map { albums[$0] }
+        for album in chosen { album.tap(); pause(0.7) }
+        guard chosen.count == 3 else { return log("not enough albums") }
+        log("three chosen ones"); middle(chosen[1]).press(forDuration: 1, thenDragTo: air, withVelocity: .slow, thenHoldForDuration: 5); pause(2)
+        if tap(["Select All"], in: app) {
+            log("all of them"); middle(chosen[1]).press(forDuration: 1, thenDragTo: air, withVelocity: .slow, thenHoldForDuration: 5); pause(2)
+        }
+        app.terminate()
+    }
+
     /// One album and then three chosen ones, held in the air over the library. The film shows them.
     @MainActor
     func testDragChosen() {

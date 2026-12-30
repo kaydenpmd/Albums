@@ -1,5 +1,3 @@
-final-place.sh
-final-ipad-new.sh
-final-phones.sh
+stack2.sh
 final-ipad-screens.sh
-Sideways.ipa is 452ae96
+Sideways.ipa is e6649fe
