@@ -75,10 +75,12 @@ int main(int argc, const char *argv[]) {
                 void *(*message)(int, int) = (void *(*)(int, int))dlsym(kit, "IndigoHIDMessageForKeyboardArbitrary");
                 i++;
                 if (!message) { printf("no IndigoHIDMessageForKeyboardArbitrary\n"); return 6; }
+                signal(SIGALRM, SIG_IGN); // A script's time limit between the two would leave the key down, and it would repeat.
                 for (int way = 1; way <= 2; way++) { // down, then up
                     well = post(client(device, kit), message(atoi(argv[i]), way), argv[i]) && well;
                     usleep(70000);
                 }
+                signal(SIGALRM, SIG_DFL);
             }
         }
         return well ? 0 : 5;

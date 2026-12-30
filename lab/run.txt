@@ -1,5 +1,5 @@
-final-keys.sh
-final-ipad-drags.sh
+place.sh
+keys3.sh
 final-phones.sh
 final-ipad-screens.sh
 Sideways.ipa is cfe3387

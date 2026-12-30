@@ -13,6 +13,8 @@ struct HostApp: App {
                     if kind == "pointer" { PointerPage().ignoresSafeArea() } else { FocusGrid(kind: kind) }
                 }
                 .onAppear { KeyboardState.start() }
+            } else if let kind = UserDefaults.standard.string(forKey: "place") {
+                PlacePage(kind: kind)
             } else if UserDefaults.standard.bool(forKey: "bench") {
                 Bench()
             } else {
