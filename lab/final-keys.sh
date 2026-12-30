@@ -28,8 +28,9 @@ state() { grep 'state:' "$(grid_log)" | tail -1 | cut -c26-; }
 places() { last_part | grep -oE '(KitItemView|keyboard is on) [0-9]+' | grep -oE '[0-9]+$' | uniq | tr '\n' ' '; }
 picture() { limit 30 xcrun simctl io "$UDID" screenshot "$OUT/$1.png" > /dev/null 2>&1; }
 code() { case $1 in tab) echo 43;; return) echo 40;; right) echo 79;; left) echo 80;; down) echo 81;; up) echo 82;; esac; }
+stamp() { perl -MTime::HiRes=time -MPOSIX=strftime -e '$t = time; printf "%s.%03dZ", strftime("%Y-%m-%dT%H:%M:%S", gmtime $t), ($t - int $t) * 1000'; }
 press() {
-  local C; C=$(code "$1")
+  local C; C=$(code "$1"); echo "$(stamp) KEY $1" >> "$OUT/keys.txt"
   case $WAY in
     outside) limit 15 ./simkeys "$DEVDIR" "$KIT" "$UDID" key "$C" || echo "simkeys: $?";;
     axe) limit 15 axe key "$C" --udid "$UDID" > /dev/null || echo "axe: $?";;
@@ -40,17 +41,18 @@ press() {
 attach() { [ $WAY = inside ] || limit 30 ./simkeys "$DEVDIR" "$KIT" "$UDID" attach; sleep 2; }
 keys() { # NAME KEY...: a picture after each key whose number is in SHOTS, or after all
   local N=$1 K I=0; shift
-  for K in "$@"; do I=$((I + 1)); echo "$(date '+%Y-%m-%d %H:%M:%S') $N $I $K" >> "$OUT/keys.txt"; press "$K"
+  for K in "$@"; do I=$((I + 1)); echo "$(stamp) ---- $N $I" >> "$OUT/keys.txt"; press "$K"
     case " ${SHOTS:-all} " in *" all "*|*" $I "*) picture "key-$N-$(printf %02d $I)-$K";; esac
   done
 }
-into_grid() { # Tab until the keyboard is on an album, and then one to the right
-  local T; for T in 1 2 3 4 5 6 7 8; do press tab; [ "$(places | wc -w)" -ge 1 ] && break; done
-  echo "$T times Tab: $(places); $(state)"; press right; press right; [ "$(places | wc -w)" -ge 2 ]
+into_grid() { # Tab, and Down from the search field, until the keyboard is on an album. Then two to the right
+  local T K N=0; for T in 1 2 3 4 5; do for K in tab down; do press $K; N=$((N + 1)); [ "$(places | wc -w)" -ge 1 ] && break 2; done; done
+  echo "$N keys: $(places); $(state)"; press right; press right; [ "$(places | wc -w)" -ge 2 ]
 }
-to_albums() { # NAME: Tab until Albums' log says that the keyboard is on an album
-  local L T B; L=$(albums_log); B=$(grep -c 'the keyboard is on' "$L")
-  for T in 1 2 3 4 5 6 7 8; do keys "$1-tab$T" tab; sleep 1; [ "$(grep -c 'the keyboard is on' "$L")" -gt "$B" ] && { echo "$1: $T times Tab"; return 0; }; done; echo "$1: Tab didn't reach an album"; return 1
+timeline() { sort "$OUT/keys.txt" "$(grid_log)" > "$OUT/$1.txt"; } # Each key among the lines of the lab's app
+to_albums() { # NAME: Tab, and Down from the search field, until Albums' log says that the keyboard is on an album
+  local L T K B; L=$(albums_log); B=$(grep -c 'the keyboard is on' "$L")
+  for T in 1 2 3 4 5; do for K in tab down; do keys "$1-$T$K" $K; sleep 1; [ "$(grep -c 'the keyboard is on' "$L")" -gt "$B" ] && { echo "$1: on an album after $T times Tab, the last key was $K"; return 0; }; done; done; echo "$1: no key reached an album"; return 1
 }
 
 echo "== a keyboard"
@@ -61,6 +63,7 @@ for WAY in outside axe inside; do
   into_grid && { echo "$WAY: the arrow keys went to $(places)"; break; }
   echo "$WAY: the arrow keys didn't move, $(places)"; picture "keyboard-$WAY"; last_part | tail -12; WAY=none
 done
+timeline timeline-keyboard
 echo "THE KEYS COME BY: $WAY"
 
 try() { # KIND
@@ -70,11 +73,14 @@ try() { # KIND
 }
 if [ $WAY != none ]; then
   echo "== the kinds of grid"
+  for KIND in z b; do open_grid $KIND 5; attach; for N in 1 2 3 4 5; do press tab; echo "$KIND, $N times Tab: $(state)"; done; done
   try z; try b || for KIND in a e f c g d; do try $KIND; done
-  cp "$(grid_log)" "$OUT/grid.log"
+  cp "$(grid_log)" "$OUT/grid.log"; timeline timeline-grids
 
   echo "== Albums"
   install Sideways; launch com.local.albums -ShareLog NO -UIFocusLoggingEnabled YES -demoAlbumIDs "$MORE"; sleep 30; attach; picture key-albums-00
+  keys albums-tabs tab tab tab tab tab
+  launch com.local.albums -ShareLog NO -UIFocusLoggingEnabled YES -demoAlbumIDs "$MORE"; sleep 12; attach
   to_albums albums
   keys albums right right down down down down down down down down down down left up up return
   sleep 6; picture key-albums-returned
