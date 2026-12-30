@@ -118,6 +118,23 @@ final class ScreensTests: AlbumsTests {
         app.terminate()
     }
 
+    /// Which albums are on the screen before and after a turn: a little way down, in the middle and at the end, and two turns in a row.
+    @MainActor
+    func testPlace() {
+        turn(.portrait)
+        let app = library()
+        for (name, times) in [("little", 1), ("middle", 3), ("end", 14)] {
+            scroll(app, by: 0.6, times: times)
+            for (step, way) in [(1, UIDeviceOrientation.portrait), (2, .landscapeLeft), (3, .portrait), (4, .landscapeRight), (5, .landscapeLeft), (6, .portrait)] {
+                if step > 1 { turn(way) }
+                log("place \(name) \(step): " + albumsOnScreen(app).map { "\($0.label.prefix(24)) \(Int($0.frame.minY))" }.joined(separator: "; "))
+                shot("place-\(name)-\(step)")
+            }
+            toTop(app)
+        }
+        app.terminate()
+    }
+
     /// What's open while the device turns: a scrolled library, what's typed, a menu, a question and what's chosen.
     @MainActor
     func testTurning() {

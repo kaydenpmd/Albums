@@ -9,6 +9,8 @@ class AlbumsTests: LabCase {
     func library(_ albums: String? = nil) -> XCUIApplication {
         let app = XCUIApplication(bundleIdentifier: Self.bundle)
         app.launchArguments = ["-ShareLog", "NO", "-UIFocusLoggingEnabled", "YES", "-demoAlbumIDs", albums ?? environment["LAB_ALBUMS"] ?? ""]
+        // The lab's own library, which presses keys from inside the app (labkeys.m).
+        if let inside = environment["LAB_INSERT"], !inside.isEmpty { app.launchEnvironment = ["DYLD_INSERT_LIBRARIES": inside, "LAB_KEYS": environment["LAB_KEYS"] ?? ""] }
         app.launch()
         waitForCovers(app)
         return app

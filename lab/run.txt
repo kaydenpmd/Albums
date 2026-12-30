@@ -1,2 +1,4 @@
-keys2.sh
-apple2.sh
+final-keys.sh
+final-ipad-drags.sh
+final-phones.sh
+final-ipad-screens.sh

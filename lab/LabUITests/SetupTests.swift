@@ -4,7 +4,14 @@ import XCTest
 final class SetupTests: LabCase {
     /// On an iPad, Full Screen Apps in Settings' Multitasking & Gestures, so an app fills the screen without the grip in its corner. From pictures/ListingUITests/ListingTests.swift.
     @MainActor
-    func testFullScreenApps() {
+    func testFullScreenApps() { choose("Full Screen Apps") }
+
+    /// The other choice there, which an iPad starts with.
+    @MainActor
+    func testWindowedApps() { choose("Windowed Apps") }
+
+    @MainActor
+    private func choose(_ name: String) {
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
         settings.launch()
         let labeled = { (label: String) in settings.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch }
@@ -14,11 +21,11 @@ final class SetupTests: LabCase {
         while !(row.exists && row.isHittable) && swipes < 6 { sidebar.swipeUp(); swipes += 1 }
         guard row.exists && row.isHittable else { XCTFail("no Multitasking & Gestures"); return }
         row.tap()
-        let fullScreen = labeled("Full Screen Apps")
-        guard fullScreen.waitForExistence(timeout: 5) else { XCTFail("no Full Screen Apps"); return }
-        fullScreen.tap()
+        let choice = labeled(name)
+        guard choice.waitForExistence(timeout: 5) else { XCTFail("no \(name)"); return }
+        choice.tap()
         pause(1)
-        log("chose Full Screen Apps")
+        log("chose \(name)")
         settings.terminate()
     }
 
