@@ -35,9 +35,10 @@ final class DragTests: AlbumsTests {
         guard let one = covers(app, 1).first else { return log("no album") }
         log("one album"); middle(one).press(forDuration: 1, thenDragTo: air, withVelocity: .slow, thenHoldForDuration: 4); pause(2)
         if tap(["More"], in: app), tap(["Select"], in: app) {
-            let albums = covers(app, 3)
-            for album in albums { album.tap(); pause(0.7) }
-            log("three chosen ones"); middle(albums[1]).press(forDuration: 1, thenDragTo: air, withVelocity: .slow, thenHoldForDuration: 5); pause(2)
+            let albums = covers(app, 8), chosen = [0, 4, 7].filter { $0 < albums.count }.map { albums[$0] }
+            for album in chosen { album.tap(); pause(0.7) }
+            guard chosen.count == 3 else { return log("not enough albums") }
+            log("three chosen ones"); middle(chosen[1]).press(forDuration: 1, thenDragTo: air, withVelocity: .slow, thenHoldForDuration: 5); pause(2)
             shot("chosen-after")
         }
         app.terminate()

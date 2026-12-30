@@ -51,6 +51,7 @@ switcher & SWITCHER=$!
 echo "== a drag from one app to the other"
 run -setup SetupTests/testFullScreenApps
 install Sideways; LIMIT=1000 film across DragTests/testDragAcross; keep across
+film chosen DragTests/testDragChosen
 
 echo "== Safari in a window beside Albums"
 mkdir -p page; cat > page/links.html <<'HTML'
