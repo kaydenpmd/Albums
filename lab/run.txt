@@ -1,4 +1,4 @@
-stack2.sh
+stack3.sh
 final-ipad-screens.sh
 search-turn.sh
-Sideways.ipa is e6649fe
+Sideways.ipa is e485f24
