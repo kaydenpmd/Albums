@@ -1,8 +1,8 @@
 #!/bin/bash
-# LAB (albums-lab, Dec 30, 2026): never merged. Two songs of one album dropped together, on the build from before the fix, e485f24, and on the fixed one. Run 52803627367 has the drags between the two apps with the fixed one, and the list of Apple's apps.
+# LAB (albums-lab, Dec 30, 2026): never merged. Two songs of one album dropped together, and then again when the album is in the library, on the fixed build. Run 52810039815 has the build from before the fix, e485f24, and run 52803627367 the other drags between the two apps and the list of Apple's apps.
 mkdir -p out; exec > >(tee out/console.txt) 2>&1
 . lab/common.sh
-unpack Sideways TwoSongs
+unpack TwoSongs
 device ipad 'iPad Air 11-inch \(M\d+\)'; settings dark large
 switcher() { # Opens the app that a test names, after so many seconds
   local WAIT_FOR WHAT; while sleep 0.2; do
@@ -13,6 +13,6 @@ switcher() { # Opens the app that a test names, after so many seconds
 }
 switcher & SWITCHER=$!
 run -setup SetupTests/testFullScreenApps
-for ONE in Sideways TwoSongs; do install $ONE; run -$ONE DragTests/testDropTwoSongs; keep $ONE; done
+for ONE in TwoSongs; do install $ONE; run -$ONE DragTests/testDropTwoSongs; keep $ONE; done
 kill $SWITCHER 2>/dev/null
 cat out/*/log.txt

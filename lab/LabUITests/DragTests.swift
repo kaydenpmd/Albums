@@ -238,10 +238,10 @@ final class DragTests: AlbumsTests {
 
     /// A drag held still while the other app comes to the front, as a person brings it there with another finger. The script outside opens the app that `switch` names, after so many seconds.
     @MainActor
-    private func carry(_ from: XCUICoordinate, to bundle: String, _ name: String) {
+    private func carry(_ from: XCUICoordinate, to bundle: String, _ name: String, hold: TimeInterval = 12) {
         log("carrying \(name) to \(bundle)")
         write("4 \(bundle)", to: "switch")
-        from.press(forDuration: 1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)), withVelocity: .slow, thenHoldForDuration: 12)
+        from.press(forDuration: 1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)), withVelocity: .slow, thenHoldForDuration: hold)
         pause(5)
         shot("across-\(name)")
     }
@@ -254,10 +254,11 @@ final class DragTests: AlbumsTests {
         app.launchArguments = ["-ShareLog", "NO"]
         app.launch(); pause(4)
         let bench = bench()
-        for (label, name) in [("Album link", "album"), ("Two songs", "two-songs"), ("Two songs", "two-songs-again")] {
+        for (label, name) in [("Album link", "album"), ("Two songs", "two-songs"), ("Two songs", "two-songs-again"), ("Album link", "album-again")] {
             bench.activate(); pause(2)
             // A label with a drag of UIKit's is a button to a test, and SwiftUI's is a text.
-            carry(middle(bench.descendants(matching: .any)[label].firstMatch, 0.5), to: Self.bundle, name)
+            // On a slow Mac Albums came to the front only after 12 seconds, when the drag had ended (run 52810039815).
+            carry(middle(bench.descendants(matching: .any)[label].firstMatch, 0.5), to: Self.bundle, name, hold: 35)
             closeAlert(app)
             log("in the library: \(albumsOnScreen(app).map(\.label))")
         }
