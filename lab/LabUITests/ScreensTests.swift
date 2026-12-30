@@ -4,8 +4,7 @@ import XCTest
 final class ScreensTests: AlbumsTests {
     @MainActor
     private func toTop(_ app: XCUIApplication) {
-        for _ in 0..<5 { app.swipeDown(velocity: .fast) }
-        pause(1.5)
+        scroll(app, by: -0.6, times: 3)
     }
 
     /// The first page and the empty library of a new install, upright and on both sides.
@@ -23,7 +22,7 @@ final class ScreensTests: AlbumsTests {
             log("page \(name): " + elements(app).filter { [.button, .staticText].contains($0.elementType) }.map { "'\($0.label.prefix(40))' \($0.frame)" }.joined(separator: "; "))
         }
         turn(side)
-        for _ in 0..<4 where !(app.buttons["Don’t Share"].firstMatch.exists && app.buttons["Don’t Share"].firstMatch.isHittable) { app.swipeUp(velocity: .slow); pause(1) }
+        for _ in 0..<4 where !(app.buttons["Don’t Share"].firstMatch.exists && app.buttons["Don’t Share"].firstMatch.isHittable) { scroll(app, by: 0.4) }
         capture(app, "page-buttons")
         tap(["Don’t Share"], in: app)
         pause(1)
@@ -52,7 +51,7 @@ final class ScreensTests: AlbumsTests {
         turn(side)
         waitForCovers(app)
         capture(app, "library")
-        app.swipeUp(velocity: .slow); pause(2)
+        scroll(app, by: 0.5)
         capture(app, "library-scrolled")
         toTop(app)
         if tap(["More"], in: app) { capture(app, "menu"); tapAt(app, 0.3, 0.95) }
@@ -61,7 +60,7 @@ final class ScreensTests: AlbumsTests {
 
         // Search
         let search = app.searchFields.firstMatch
-        if !search.exists || !search.isHittable { app.swipeDown(velocity: .slow); pause(1.5) }
+        if !search.exists || !search.isHittable { scroll(app, by: -0.4) }
         log("the search field is \(search.exists ? "\(search.frame), \(search.isHittable ? "in reach" : "hidden")" : "missing")")
         if !(search.exists && search.isHittable) { tap(["Search", "Find in Albums"], in: app, wait: 1) }
         if search.exists, search.isHittable {
@@ -98,8 +97,8 @@ final class ScreensTests: AlbumsTests {
         }
 
         // The end of the library
-        for _ in 0..<14 { app.swipeUp(velocity: .fast) }
-        pause(1); waitForCovers(app)
+        scroll(app, by: 0.6, times: 12)
+        waitForCovers(app)
         capture(app, "end")
         if let last = covers(app).last { question(last, in: app, "last") }
         turn(.portrait)
@@ -124,7 +123,7 @@ final class ScreensTests: AlbumsTests {
     func testTurning() {
         turn(.portrait)
         let app = library()
-        for _ in 0..<2 { app.swipeUp(velocity: .slow); pause(1) }
+        scroll(app, by: 0.5, times: 3)
         capture(app, "turn-scrolled-1-portrait")
         turn(.landscapeLeft); capture(app, "turn-scrolled-2-left")
         turn(.portrait); capture(app, "turn-scrolled-3-portrait")
