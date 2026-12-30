@@ -143,35 +143,33 @@ final class NuzzleTests: SidesCase {
         app.terminate()
     }
 
-    /// A finger that holds the slider while the phone turns, turned from this thread and then from another, in case the press keeps this one.
+    /// A finger that holds the slider while the phone turns: from upright to each side, from a side to upright, and from one side to the other. In the last case the finger rests on the thumb and moves only after the turn. The level may not change, and a new touch has to move the slider again.
     @MainActor
-    func testHeldTurn() { heldTurn(fromThread: false) }
-    @MainActor
-    func testHeldTurnThread() { heldTurn(fromThread: true) }
-
-    @MainActor
-    private func heldTurn(fromThread: Bool) {
-        for (name, to) in [("left", UIDeviceOrientation.landscapeLeft), ("right", .landscapeRight)] {
+    func testHeldTurn() {
+        for (name, start, to) in [("left", UIDeviceOrientation.portrait, UIDeviceOrientation.landscapeLeft), ("right", .portrait, .landscapeRight), ("upright", .landscapeLeft, .portrait), ("across", .landscapeLeft, .landscapeRight), ("resting", .portrait, .landscapeLeft)] {
             let app = launch(["-demo"])
+            hold(start); if start != .portrait { scroll(app, by: 0.22) }
             guard let label = Self.first.first(where: { app.sliders[$0].firstMatch.exists }) else { log("no slider"); return }
             let slider = app.sliders[label].firstMatch
             let from = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5)), there = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            if name == "resting" { slideFirst(app, to: 0.5) }
             let device: NSObject = XCUIDevice.shared
             let turning = Timer(timeInterval: 3, repeats: false) { [self] _ in
                 log("HELD TURN to \(name)"); device.setValue(to.rawValue, forKey: "orientation"); log("HELD TURN done")
             }
-            if fromThread {
-                DispatchQueue.global().asyncAfter(deadline: .now() + 3) { [self] in log("HELD TURN to \(name)"); device.setValue(to.rawValue, forKey: "orientation"); log("HELD TURN done") }
+            RunLoop.main.add(turning, forMode: .common)
+            log("HELD the finger goes down")
+            if name == "resting" {
+                there.press(forDuration: 6, thenDragTo: there.withOffset(CGVector(dx: 6, dy: 0)), withVelocity: .slow, thenHoldForDuration: 1)
             } else {
-                RunLoop.main.add(turning, forMode: .common)
+                from.press(forDuration: 0.1, thenDragTo: there, withVelocity: .default, thenHoldForDuration: 7)
             }
-            log("HELD the finger goes down\(fromThread ? ", another thread turns" : "")")
-            from.press(forDuration: 0.1, thenDragTo: there, withVelocity: .default, thenHoldForDuration: 7)
             log("HELD the finger is up, \(label) is at \(slider.exists ? "\(slider.value ?? "?")" : "gone")")
             turning.invalidate()
             pause(1.5)
-            capture(app, "held\(fromThread ? "-thread" : "")-\(name)"); places(app, "held-\(name)")
-            hold(.portrait)
+            capture(app, "held-\(name)"); places(app, "held-\(name)")
+            hold(.portrait); toTop(app)
+            slideFirst(app, to: 0.8); log("HELD after a new touch \(label) is at \(slider.exists ? "\(slider.value ?? "?")" : "gone")")
             app.terminate()
         }
     }

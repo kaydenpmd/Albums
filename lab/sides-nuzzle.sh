@@ -6,7 +6,7 @@ APP=Nuzzle; unpack Nuzzle-side
 for ONE in 'se|iPhone SE \(3rd generation\)' 'promax|iPhone \d+ Pro Max'; do
   device "${ONE%%|*}" "${ONE#*|}"; settings dark large
   export SIDE=all
-  install Nuzzle-side; run -side NuzzleTests/testRunning NuzzleTests/testHeldTurn NuzzleTests/testHeldTurnThread; keep running
+  install Nuzzle-side; run -side NuzzleTests/testRunning NuzzleTests/testHeldTurn; keep running
   install Nuzzle-side; LIMIT=1500 run -side NuzzleTests/testFirst NuzzleTests/testNoToy NuzzleTests/testDemo NuzzleTests/testToys; keep screens
   settings dark accessibility-extra-extra-extra-large; install Nuzzle-side; run -side NuzzleTests/testLarge
   limit 60 xcrun simctl shutdown "$UDID"

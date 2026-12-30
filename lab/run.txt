@@ -1,3 +1,4 @@
 sides-ammy.sh
 sides-nuzzle.sh
 upright.sh
+duo.sh
