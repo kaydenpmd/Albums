@@ -14,7 +14,7 @@ struct HostApp: App {
                 }
                 .onAppear { KeyboardState.start() }
             } else if let kind = UserDefaults.standard.string(forKey: "place") {
-                PlacePage(kind: kind)
+                PlacePage(kind: kind).task { await LinkData.check() }
             } else if UserDefaults.standard.bool(forKey: "bench") {
                 Bench()
             } else {
