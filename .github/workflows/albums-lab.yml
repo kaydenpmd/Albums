@@ -9,24 +9,10 @@ on:
     paths: [lab/run.txt]
 
 jobs:
-  # One job for each line of lab/run.txt, which names a script in lab.
-  plan:
-    runs-on: ubuntu-latest
-    outputs:
-      scripts: ${{ steps.read.outputs.scripts }}
-    steps:
-      - uses: actions/checkout@v7
-      - id: read
-        run: echo "scripts=$(grep -v '^$' lab/run.txt | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
-
+  # One Mac does every script that lab/run.txt names, one after the other, because GitHub gives a second job no Mac while the first one runs. Each script has a step and an upload of its own, which come even when another script failed.
   lab:
-    needs: plan
     runs-on: xcode-27
-    timeout-minutes: 110
-    strategy:
-      fail-fast: false
-      matrix:
-        script: ${{ fromJSON(needs.plan.outputs.scripts) }}
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v7
       # No lab may send a log to logs.kaydenpmd.net, so the name leads nowhere here.
@@ -54,10 +40,58 @@ jobs:
           rs.sort(key=lambda r: [int(p) for p in r["version"].split(".") if p.isdigit()])
           print(rs[-1]["identifier"])' > runtime.txt
           cat runtime.txt
-      - name: Look at Albums
-        run: bash "lab/${{ matrix.script }}"
-      - uses: actions/upload-artifact@v7
-        if: always()
+      - name: Read the scripts' names
+        id: plan
+        run: for I in 1 2 3 4; do echo "s$I=$(grep -v '^$' lab/run.txt | sed -n "${I}p")" >> "$GITHUB_OUTPUT"; done; cat "$GITHUB_OUTPUT"
+      - name: Script 1
+        if: ${{ !cancelled() && steps.plan.outputs.s1 != '' }}
+        continue-on-error: true
+        timeout-minutes: 110
+        run: |
+          [ 1 = 1 ] || { rm -rf out; mkdir -p out; xcrun simctl shutdown all; xcrun simctl delete all; }
+          bash "lab/${{ steps.plan.outputs.s1 }}"
+      - name: Results of script 1
+        if: ${{ always() && steps.plan.outputs.s1 != '' }}
+        uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.script }}
+          name: ${{ steps.plan.outputs.s1 }}
+          path: out
+      - name: Script 2
+        if: ${{ !cancelled() && steps.plan.outputs.s2 != '' }}
+        continue-on-error: true
+        timeout-minutes: 110
+        run: |
+          [ 2 = 1 ] || { rm -rf out; mkdir -p out; xcrun simctl shutdown all; xcrun simctl delete all; }
+          bash "lab/${{ steps.plan.outputs.s2 }}"
+      - name: Results of script 2
+        if: ${{ always() && steps.plan.outputs.s2 != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.plan.outputs.s2 }}
+          path: out
+      - name: Script 3
+        if: ${{ !cancelled() && steps.plan.outputs.s3 != '' }}
+        continue-on-error: true
+        timeout-minutes: 110
+        run: |
+          [ 3 = 1 ] || { rm -rf out; mkdir -p out; xcrun simctl shutdown all; xcrun simctl delete all; }
+          bash "lab/${{ steps.plan.outputs.s3 }}"
+      - name: Results of script 3
+        if: ${{ always() && steps.plan.outputs.s3 != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.plan.outputs.s3 }}
+          path: out
+      - name: Script 4
+        if: ${{ !cancelled() && steps.plan.outputs.s4 != '' }}
+        continue-on-error: true
+        timeout-minutes: 110
+        run: |
+          [ 4 = 1 ] || { rm -rf out; mkdir -p out; xcrun simctl shutdown all; xcrun simctl delete all; }
+          bash "lab/${{ steps.plan.outputs.s4 }}"
+      - name: Results of script 4
+        if: ${{ always() && steps.plan.outputs.s4 != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.plan.outputs.s4 }}
           path: out
