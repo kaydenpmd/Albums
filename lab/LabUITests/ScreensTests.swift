@@ -229,4 +229,27 @@ final class ScreensTests: AlbumsTests {
         }
         app.terminate()
     }
+
+    /// A search stays when the iPhone turns, with the keyboard up and with it down.
+    @MainActor
+    func testSearchTurn() {
+        turn(.portrait)
+        let app = library(), search = app.searchFields.firstMatch
+        func say(_ name: String) {
+            capture(app, "searched-\(name)")
+            let field = search.exists ? "'\(search.value as? String ?? "")' at \(search.frame)" : "missing"
+            log("searched \(name): the field is \(field), and the page has \(albumsOnScreen(app).map(\.label))")
+        }
+        if !search.exists || !search.isHittable { scroll(app, by: -0.4) }
+        guard search.exists, search.isHittable else { return log("no search field") }
+        search.tap(); pause(1.5); tap(["Continue"], in: app, wait: 1)
+        search.typeText("don"); pause(1.5); say("1-portrait")
+        turn(.landscapeLeft); say("2-left")
+        turn(.portrait); say("3-portrait")
+        search.typeText("\n"); pause(1.5); say("4-portrait")
+        turn(.landscapeRight); say("5-right")
+        turn(.portrait); say("6-portrait")
+        tap(["Cancel", "Close"], in: app, wait: 2); pause(1); say("7-closed")
+        app.terminate()
+    }
 }
