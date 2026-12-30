@@ -256,7 +256,8 @@ final class DragTests: AlbumsTests {
         let bench = bench()
         for (label, name) in [("Album link", "album"), ("Two songs", "two-songs"), ("Two songs", "two-songs-again")] {
             bench.activate(); pause(2)
-            carry(middle(bench.staticTexts[label].firstMatch, 0.5), to: Self.bundle, name)
+            // A label with a drag of UIKit's is a button to a test, and SwiftUI's is a text.
+            carry(middle(bench.descendants(matching: .any)[label].firstMatch, 0.5), to: Self.bundle, name)
             closeAlert(app)
             log("in the library: \(albumsOnScreen(app).map(\.label))")
         }
