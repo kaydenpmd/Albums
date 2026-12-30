@@ -15,6 +15,8 @@ struct HostApp: App {
                 .onAppear { KeyboardState.start() }
             } else if let kind = UserDefaults.standard.string(forKey: "place") {
                 PlacePage(kind: kind).task { await LinkData.check() }
+            } else if let kind = UserDefaults.standard.string(forKey: "stack") {
+                StackPage(kind: kind).ignoresSafeArea()
             } else if UserDefaults.standard.bool(forKey: "bench") {
                 Bench()
             } else {

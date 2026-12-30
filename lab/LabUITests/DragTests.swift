@@ -14,6 +14,35 @@ final class DragTests: AlbumsTests {
         element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y))
     }
 
+    /// Three covers in one drag, in the lab's own app, in each way to give the drag its pictures (Stack.swift). The film shows what stays under the finger.
+    @MainActor
+    func testStack() {
+        turn(.portrait)
+        for kind in ["now", "all", "nil", "none", "allnil", "plain", "targets", "both", "nowm", "allm", "targetsm"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-stack", kind]
+            app.launch(); pause(2); log("stack \(kind)")
+            middle(app.descendants(matching: .any)["cover 3"].firstMatch).press(forDuration: 1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.7)), withVelocity: .slow, thenHoldForDuration: 4)
+            pause(1); app.terminate()
+        }
+    }
+
+    /// One album and then three chosen ones, held in the air over the library. The film shows them.
+    @MainActor
+    func testDragChosen() {
+        turn(.portrait)
+        let app = library(), air = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.7))
+        guard let one = covers(app, 1).first else { return log("no album") }
+        log("one album"); middle(one).press(forDuration: 1, thenDragTo: air, withVelocity: .slow, thenHoldForDuration: 4); pause(2)
+        if tap(["More"], in: app), tap(["Select"], in: app) {
+            let albums = covers(app, 3)
+            for album in albums { album.tap(); pause(0.7) }
+            log("three chosen ones"); middle(albums[1]).press(forDuration: 1, thenDragTo: air, withVelocity: .slow, thenHoldForDuration: 5); pause(2)
+            shot("chosen-after")
+        }
+        app.terminate()
+    }
+
     /// The library doesn't take its own albums back.
     @MainActor
     func testOwnDrag() {
