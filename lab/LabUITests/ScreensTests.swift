@@ -135,6 +135,49 @@ final class ScreensTests: AlbumsTests {
         app.terminate()
     }
 
+    /// What else moves the page, in a long library: an album added while the page is at its top and further down, and, after a turn, a tap on the status bar, the middle album deleted, another sort and a search. SIDE none leaves the turns out, for the released app.
+    @MainActor
+    func testPlaceChanges() {
+        turn(.portrait)
+        let app = library(), turns = environment["LAB_SIDE"] != "none"
+        func say(_ moment: String) { log("changes \(moment): " + albumsOnScreen(app).map { "\($0.label.prefix(24)) \(Int($0.frame.minY))" }.joined(separator: "; ")); shot("changes-\(moment)") }
+        func add(_ album: String) {
+            guard tap(["Add Album"], in: app) else { return log("no Add Album") }
+            let field = app.textFields.firstMatch; _ = field.waitForExistence(timeout: 5)
+            tap(["Continue"], in: app, wait: 1)
+            field.typeText("https://music.apple.com/us/album/\(album)"); pause(1)
+            app.navigationBars.buttons["Done"].firstMatch.tap(); pause(8)
+            if tap(["Close"], in: app, wait: 1) { log("Add Album was still open") }
+        }
+        func middle() -> XCUIElement? {
+            let page = app.windows.firstMatch.frame
+            return covers(app).min { abs($0.frame.midY - page.midY) < abs($1.frame.midY - page.midY) }
+        }
+        say("01-top"); add("1652998965"); say("02-added")
+        scroll(app, by: 0.6, times: 3); say("03-middle"); add("1658584952"); say("04-added-further-down")
+        if turns {
+            turn(.landscapeLeft); say("05-left"); turn(.portrait); say("06-portrait")
+            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.012)).tap(); pause(2.5); say("07-status-bar")
+            turn(.landscapeLeft); say("08-left"); turn(.portrait); say("09-portrait")
+            scroll(app, by: 0.6, times: 3); say("10-middle"); turn(.landscapeLeft); say("11-left")
+        }
+        if let album = middle() {
+            log("changes deletes \(album.label.prefix(24))"); album.press(forDuration: 1.2); pause(1.5)
+            tap(["Delete from Library"], in: app); tap(["Delete Album"], in: app); pause(1); say("12-deleted")
+        }
+        if turns { turn(.portrait); say("13-portrait"); turn(.landscapeLeft); say("14-left") }
+        add("1703356590"); say("15-added")
+        if tap(["More"], in: app) { tap(["Title"], in: app); pause(1); say("16-by-title") }
+        if turns { turn(.portrait); say("17-portrait"); turn(.landscapeLeft); say("18-left") }
+        let search = app.searchFields.firstMatch
+        if !search.exists || !search.isHittable { app.swipeDown(velocity: .slow); pause(1); app.swipeDown(velocity: .slow); pause(1) }
+        if search.exists, search.isHittable {
+            search.tap(); pause(1); search.typeText("a"); pause(1.5); say("19-search")
+            if turns { search.typeText("\n"); pause(1); turn(.portrait); say("20-search-portrait") }
+        }
+        app.terminate()
+    }
+
     /// What's open while the device turns: a scrolled library, what's typed, a menu, a question and what's chosen.
     @MainActor
     func testTurning() {

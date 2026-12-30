@@ -1,5 +1,5 @@
-place.sh
-keys3.sh
+final-place.sh
+final-ipad-new.sh
 final-phones.sh
 final-ipad-screens.sh
-Sideways.ipa is cfe3387
+Sideways.ipa is b02f836
