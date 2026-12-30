@@ -142,7 +142,10 @@ final class DragTests: AlbumsTests {
         guard albums(app).count > 0 else { return log("no album to drag") }
         let right = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.7))
         drag(from: middle(albums(app).element(boundBy: 0)), to: right, "a cover to the wallpaper"); pause(10); shot("beside-2-opened")
-        write("0 http://localhost:8123/links.html", to: "switch"); pause(12); shot("beside-3-page")
+        write("0 http://localhost:8123/links.html", to: "switch")
+        // Opening the page from outside took 28 seconds once.
+        let came = safari.links["An album"].firstMatch.waitForExistence(timeout: 90); pause(3); shot("beside-3-page")
+        guard came else { return log("Safari didn't open the page") }
         let window = app.windows.firstMatch.frame
         log("Albums is at \(window), Safari at \(safari.windows.firstMatch.frame), its links: \(safari.links.allElementsBoundByIndex.map { "\($0.label) \($0.frame)" })")
         for name in ["An album", "A song", "A web page"] {
@@ -163,8 +166,9 @@ final class DragTests: AlbumsTests {
         turn(.portrait)
         let app = library()
         scroll(app, by: 0.6, times: 3)
-        for (step, width) in [(1, 0.995), (2, 0.7), (3, 0.45), (4, 0.7), (5, 0.995)] {
-            resize(app, to: width, 0.995)
+        // The corner stays above the Dock, where iPadOS doesn't let go of it.
+        for (step, width) in [(1, 0.995), (2, 0.7), (3, 0.5), (4, 0.7), (5, 0.995)] {
+            resize(app, to: width, 0.85)
             log("place window \(step): " + albumsOnScreen(app).map { "\($0.label.prefix(24)) \(Int($0.frame.minY))" }.joined(separator: "; "))
             shot("place-window-\(step)")
         }

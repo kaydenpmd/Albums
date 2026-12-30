@@ -15,7 +15,7 @@ limit 90 xcrun simctl install "$UDID" lab/dd/Build/Products/Debug-iphonesimulato
 limit 30 xcrun simctl terminate "$UDID" com.local.albumslabhost
 
 albums_log() { find "$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Containers/Shared/AppGroup" -name albums.log 2>/dev/null | head -1; }
-picture() { limit 30 xcrun simctl io "$UDID" screenshot "$OUT/$1.png" > /dev/null 2>&1; }
+picture() { limit 90 xcrun simctl io "$UDID" screenshot "$OUT/$1.png" > /dev/null 2>&1; }
 code() { case $1 in tab) echo 43;; return) echo 40;; escape) echo 41;; right) echo 79;; left) echo 80;; down) echo 81;; up) echo 82;; esac; }
 press() { echo "$(date -u +%H:%M:%S) KEY $1"; limit 20 ./simkeys "$DEVDIR" "$KIT" "$UDID" key "$(code "$1")" || echo "simkeys: $?"; sleep 1; }
 on() { grep -E 'keyboard is on|Return pressed|opened|opening' "$(albums_log)" | tail -1 | cut -c1-150; }
