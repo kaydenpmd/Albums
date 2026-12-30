@@ -60,8 +60,17 @@ targets:
         LSSupportsOpeningDocumentsInPlace: true
         # Read by Shared/AppGroup.swift as the name to start from.
         AppGroupIdentifier: group.com.local.albums
+        # The mark on the library's own albums while a drag has them (Albums/DraggedAlbumType.swift). A type of an app's own has to be declared.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.local.albums.dragged-album
+            UTTypeDescription: Album
+            UTTypeConformsTo:
+              - public.data
+        # Upright and on both sides, as 16 of the 19 Apple apps in the iOS 27.2 simulator. Not upside down, which an iPhone without a Home button doesn't support.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         # All four, because iPad apps get Split View and Slide Over by default
         # and both need every orientation.
         "UISupportedInterfaceOrientations~ipad":

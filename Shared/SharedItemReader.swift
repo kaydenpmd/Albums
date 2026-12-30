@@ -4,7 +4,9 @@ import UniformTypeIdentifiers
 /// Pulls links out of shared or pasted items. The Music app shares a URL, but other apps hand
 /// over text like "Listen on Apple Music: https://…", so text is searched for links too.
 enum SharedItemReader {
-    static func urls(from providers: [NSItemProvider]) async -> [URL] {
+    /// `nonisolated(nonsending)`, as the two loaders are, so that a `Task.immediate`
+    /// starts to load the first item before it returns, which a drop needs (`AlbumDrop`).
+    nonisolated(nonsending) static func urls(from providers: [NSItemProvider]) async -> [URL] {
         var urls: [URL] = []
         for provider in providers where provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
             if let url = await loadURL(from: provider) {
@@ -34,13 +36,15 @@ enum SharedItemReader {
         } ?? links.first
     }
 
-    private static func loadURL(from provider: NSItemProvider) async -> URL? {
+    private nonisolated(nonsending) static func loadURL(from provider: NSItemProvider) async -> URL? {
         await withCheckedContinuation { continuation in
             provider.loadItem(forTypeIdentifier: UTType.url.identifier, options: nil) { item, error in
                 let url: URL?
                 switch item {
                 case let value as URL: url = value
-                case let value as Data: url = URL(dataRepresentation: value, relativeTo: nil)
+                // A dropped link is a property list, which NSURL reads. It reads
+                // the link's text as data too.
+                case let value as Data: url = try? NSURL.object(withItemProviderData: value, typeIdentifier: UTType.url.identifier) as URL
                 case let value as String: url = URL(string: value)
                 default: url = nil
                 }
@@ -50,7 +54,7 @@ enum SharedItemReader {
         }
     }
 
-    private static func loadText(from provider: NSItemProvider) async -> String? {
+    private nonisolated(nonsending) static func loadText(from provider: NSItemProvider) async -> String? {
         await withCheckedContinuation { continuation in
             provider.loadItem(forTypeIdentifier: UTType.plainText.identifier, options: nil) { item, error in
                 let text: String?

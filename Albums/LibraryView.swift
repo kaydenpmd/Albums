@@ -29,6 +29,7 @@ struct LibraryView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var widthClass
+    @Environment(\.verticalSizeClass) private var heightClass
     @Environment(\.displayScale) private var displayScale
     @AppStorage("librarySort") private var sort: LibrarySort = .recentlyAdded
     @State private var searchText = ""
@@ -39,6 +40,9 @@ struct LibraryView: View {
     /// doesn't. An album that a search hides stays chosen.
     @State private var selection: Set<Album.ID>?
     @State private var isAskingToDeleteChosen = false
+    /// What a drop couldn't add, for the alert that says so.
+    @State private var dropProblem = ""
+    @State private var isShowingDropProblem = false
     /// Whether the App Analytics page has its answer. Until then the page is
     /// over the library, and the menu bar's commands are off.
     @State private var isAnalyticsAnswered = LogSharing.answer != nil
@@ -50,6 +54,12 @@ struct LibraryView: View {
         let isLarge = typeSize.isAccessibilitySize
         let minimum = isLarge ? min(300, columnRoom) : ((columnRoom - 12) / 2).rounded(.down)
         return [GridItem(.adaptive(minimum: minimum, maximum: isLarge ? 480 : 240), spacing: 12, alignment: .top)]
+    }
+
+    /// Whether the library is in a wide window on an iPad. A large iPhone on
+    /// its side is as wide, but keeps the iPhone's bars.
+    private var isWide: Bool {
+        widthClass == .regular && heightClass == .regular
     }
 
     /// The pixels a cover is loaded at, for the grid and for the card above an
@@ -79,21 +89,25 @@ struct LibraryView: View {
                             isChosen: selection?.contains(album.id),
                             choose: { choose(album) },
                             open: { openAlbum(album) },
-                            delete: { albumPendingDeletion = album }
+                            delete: { albumPendingDeletion = album },
+                            dragged: { albumsDragged(from: album) }
                         )
                         .confirmDeletion(of: [album], isPresented: isAsking(about: album), in: store)
                     }
                 }
+                // For `PlaceKeeping`, which scrolls to an album.
+                .scrollTargetLayout()
                 .padding(.horizontal, 20)
                 .padding(.top, 4)
                 .padding(.bottom, 24)
             }
+            .modifier(PlaceKeeping(albums: albums))
             // The page's width less the grid's 20 pt margins. A page that isn't
             // laid out yet has no width.
             .onGeometryChange(for: CGFloat.self) { min($0.size.width - 40, 312) } action: { room in
                 if room > 0 { columnRoom = room }
             }
-            .navigationTitle(selection == nil ? "Albums" : SelectingToolbar.title(choosing: chosen.count, isWide: widthClass == .regular))
+            .navigationTitle(selection == nil ? "Albums" : SelectingToolbar.title(choosing: chosen.count, isWide: isWide))
             .searchable(text: $searchText, placement: searchPlacement, prompt: "Find in Albums")
             .searchFocused($isSearchFocused)
             .focusedSceneValue(\.isAddingAlbum, isAddingAlbum || selection != nil || !isAnalyticsAnswered ? nil : $isAddingAlbum)
@@ -114,7 +128,7 @@ struct LibraryView: View {
                     SelectingToolbar(
                         shown: albums,
                         chosen: chosen,
-                        isWide: widthClass == .regular,
+                        isWide: isWide,
                         selection: $selection,
                         isAskingToDelete: $isAskingToDeleteChosen,
                         store: store
@@ -122,6 +136,16 @@ struct LibraryView: View {
                 }
             }
             .overlay { emptyState(showing: albums) }
+            // After the overlay, so that an empty library takes a drop too.
+            .onDrop(of: AlbumDrop.types, delegate: AlbumDrop(store: store) { problem in
+                dropProblem = problem
+                isShowingDropProblem = true
+            })
+            // The share extension's title for the same thing.
+            .alert("Couldn’t Add to Albums", isPresented: $isShowingDropProblem) {
+            } message: {
+                Text(dropProblem)
+            }
             .sheet(isPresented: $isAddingAlbum) {
                 AddAlbumView()
                     .environment(store)
@@ -139,12 +163,13 @@ struct LibraryView: View {
         }
     }
 
-    /// In the drawer under the large title, where Music keeps "Find in Albums"
-    /// on an iPhone; iOS 26's default there is a bar at the bottom. In a wide
+    /// In the drawer under the title, where Music keeps "Find in Albums" on an
+    /// iPhone, upright and on its side (`UINavigationItem.SearchBarPlacement.stacked`
+    /// in iOS 26.1). iOS 26's default there is a bar at the bottom. In a wide
     /// window on an iPad it's in the bar, as Apple's Human Interface
     /// Guidelines, Search fields, ask.
     private var searchPlacement: SearchFieldPlacement {
-        widthClass == .regular ? .toolbar : .navigationBarDrawer(displayMode: .automatic)
+        isWide ? .toolbar : .navigationBarDrawer(displayMode: .automatic)
     }
 
     /// What the screen shows and what was asked of it, one line each, for
@@ -164,6 +189,7 @@ struct LibraryView: View {
             isAskingToDeleteChosen
                 ? "Delete question = the chosen albums"
                 : "Delete question = \(albumPendingDeletion?.logName ?? "")",
+            "Drop problem = \(isShowingDropProblem ? dropProblem : "")",
         ]
     }
 
@@ -192,6 +218,13 @@ struct LibraryView: View {
     private var chosenAlbums: [Album] {
         guard let selection else { return [] }
         return sort.sorted(store.albums.filter { selection.contains($0.id) })
+    }
+
+    /// Every chosen album when `album` is one of them, and else `album` alone.
+    /// It comes first, because its cover is the one under the finger.
+    private func albumsDragged(from album: Album) -> [Album] {
+        guard selection?.contains(album.id) == true else { return [album] }
+        return [album] + chosenAlbums.filter { $0.id != album.id }
     }
 
     /// Chooses an album, or leaves it out again.
@@ -270,6 +303,78 @@ struct LibraryView: View {
     }
 }
 
+/// Keeps the same album in the middle of the screen when the page's width
+/// changes, as it does when an iPhone turns, and the grid gets more or fewer
+/// columns. Back at its old width, the page is where it was, to the point.
+/// Photos does both (iOS 27.2, on an iPhone SE and an iPhone 18 Pro Max in the
+/// simulator). A SwiftUI scroll view keeps its distance from the top, where
+/// other albums are by then.
+private struct PlaceKeeping: ViewModifier {
+    /// In the grid's order.
+    let albums: [Album]
+    @State private var position = ScrollPosition(idType: Album.ID.self)
+    /// Where the page was before its width changed, until it scrolls.
+    @State private var kept: Kept?
+
+    private struct Kept {
+        let album: Album.ID
+        let width, top: CGFloat
+        /// When the width last changed. A turn changes it up to three times.
+        var changed = ContinuousClock.now
+    }
+
+    private struct Place: Equatable {
+        /// `half` is half of what the bars leave of the screen's height.
+        let width, top, half, height: CGFloat
+
+        init(_ geometry: ScrollGeometry) {
+            width = geometry.containerSize.width
+            top = geometry.contentOffset.y + geometry.contentInsets.top
+            half = geometry.containerSize.height / 2
+            height = geometry.contentSize.height
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: Place.self, of: Place.init) { old, new in
+                if new.width != old.width {
+                    keepPlace(from: old, at: new.width)
+                } else if new.top != old.top, let kept, kept.changed.duration(to: .now) > .seconds(1) {
+                    // A turn's own moves are over 0.2 seconds after it, so this
+                    // is a scroll. `onScrollPhaseChange` doesn't hear of a tap
+                    // on the status bar.
+                    self.kept = nil
+                }
+            }
+    }
+
+    private func keepPlace(from old: Place, at width: CGFloat) {
+        guard var kept = kept ?? whatToKeep(of: old) else { return }
+        kept.changed = .now
+        self.kept = kept
+        if width == kept.width {
+            position.scrollTo(y: kept.top)
+        } else {
+            position.scrollTo(id: kept.album, anchor: .center)
+        }
+        LogFile.write("[screen] the page is \(Int(width)) pt wide in place of \(Int(old.width))")
+    }
+
+    /// Nothing for a page less than half a screen from its top. iOS brings it
+    /// back to within 30 points by itself, and a scroll from here would close
+    /// the large title. The rows are about as tall as each other, so the album
+    /// in the middle of the screen is as far along the library as the screen's
+    /// middle is down the page.
+    private func whatToKeep(of place: Place) -> Kept? {
+        guard place.top > place.half, place.height > 0, !albums.isEmpty else { return nil }
+        let album = albums[min(Int((place.top + place.half) / place.height * CGFloat(albums.count)), albums.count - 1)]
+        LogFile.write("[screen] \(album.logName) stays in the middle of the page")
+        return Kept(album: album.id, width: place.width, top: place.top)
+    }
+}
+
 /// Shown when this install has no App Group, so the share extension and the app
 /// each have a library of their own. Without it, albums shared from Apple Music
 /// would seem to vanish. Its 12 pt padding and 12 pt corners are estimates
@@ -300,6 +405,10 @@ private struct SharingUnavailableNotice: View {
 /// 3 pt corners and both grays were measured in Files on an iPhone SE with iOS
 /// 27.2. The frame's corners go around the cover's 7 pt ones, and the gray
 /// behind the title starts where the frame does.
+///
+/// Under an iPad's pointer the cover has the system's lift effect, as an app's
+/// icon does on the Home Screen. Apple's Human Interface Guidelines, Pointing
+/// devices, give that effect to small things with a background of their own.
 struct AlbumGridCell: View {
     let album: Album
     let coverPixelSize: Int
@@ -318,6 +427,8 @@ struct AlbumGridCell: View {
                         ChoiceMark(isChosen: isChosen)
                     }
                 }
+                .contentShape(.hoverEffect, .rect(cornerRadius: 7, style: .continuous))
+                .hoverEffect(.lift)
                 .background {
                     if isChosen == true {
                         RoundedRectangle(cornerRadius: 11, style: .continuous)

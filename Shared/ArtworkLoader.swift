@@ -30,6 +30,15 @@ final class ArtworkLoader {
         memory.object(forKey: Self.cacheKey(album.id, pixelSize) as NSString)
     }
 
+    /// The cover from memory or from its file, for a drag, whose pictures can't
+    /// wait. iOS empties the memory when the app leaves the screen.
+    func savedImage(for album: Album, pixelSize: Int) -> UIImage? {
+        cachedImage(for: album, pixelSize: pixelSize)
+            ?? [Self.storedPixelSize, Self.largeStoredPixelSize].lazy
+                .compactMap { Self.downsample(Self.fileURL(for: album.id, storedSize: $0), maxPixelSize: pixelSize) }
+                .first
+    }
+
     func image(for album: Album, pixelSize: Int) async -> UIImage? {
         let key = Self.cacheKey(album.id, pixelSize)
         if let image = memory.object(forKey: key as NSString) { return image }

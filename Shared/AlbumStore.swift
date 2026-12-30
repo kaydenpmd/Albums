@@ -10,6 +10,14 @@ final class AlbumStore {
     enum AddOutcome {
         case added(Album)
         case alreadySaved(Album)
+
+        /// What to say when there was nothing to add.
+        var problem: String? {
+            guard case .alreadySaved(let existing) = self else { return nil }
+            return existing.isPending
+                ? "That album is already in your library."
+                : "\u{201C}\(existing.displayTitle)\u{201D} is already in your library."
+        }
     }
 
     private(set) var albums: [Album] = []
@@ -69,6 +77,22 @@ final class AlbumStore {
         // A write that fails throws above, and LibraryFile logs it.
         LogFile.write("[library] \(action, privacy: .public) \(album.logName)")
         return outcome
+    }
+
+    /// Looks up the album that `link` leads to and saves it. When Apple Music
+    /// can't be reached, the link is good, so it's saved, and the details come
+    /// once Apple Music answers (`resolvePendingAlbums`). A canceled task saves
+    /// nothing.
+    func addAlbum(for link: AppleMusicLink) async throws -> AddOutcome {
+        let album: Album
+        do {
+            album = try await AlbumMetadataService().fetchAlbum(for: link)
+        } catch let error as AlbumMetadataService.LookupError where error.isRetryable {
+            LogFile.write("[library] saving \(link.url.absoluteString) without details: \(error)")
+            album = .pending(for: link)
+        }
+        try Task.checkCancellation()
+        return try add(album)
     }
 
     /// Throws when the library can't be written, and then `albums` doesn't change.

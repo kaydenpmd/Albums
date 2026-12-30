@@ -164,30 +164,14 @@ struct AddAlbumView: View {
         lookupTask?.cancel()
         lookupTask = Task {
             defer { isLooking = false }
-            // The X can come after the lookup has answered, so every path
-            // checks first. A canceled add saves nothing, not even a pending one.
             do {
-                let album = try await AlbumMetadataService().fetchAlbum(for: link)
-                guard !Task.isCancelled else { return }
-                switch try store.add(album) {
-                case .added:
+                if let problem = try await store.addAlbum(for: link).problem {
+                    report(problem)
+                } else {
                     dismiss()
-                case .alreadySaved(let existing):
-                    report("\u{201C}\(existing.displayTitle)\u{201D} is already in your library.")
-                }
-            } catch let error as AlbumMetadataService.LookupError where error.isRetryable {
-                guard !Task.isCancelled else { return }
-                // The link is good; keep it and fill in the details once Apple Music answers.
-                do {
-                    if case .alreadySaved = try store.add(.pending(for: link)) {
-                        report("That album is already in your library.")
-                    } else {
-                        dismiss()
-                    }
-                } catch {
-                    report(error.localizedDescription)
                 }
             } catch {
+                // The X can come after the lookup has answered.
                 // Also where a library that couldn't be written ends up.
                 guard !Task.isCancelled else { return }
                 report(error.localizedDescription)

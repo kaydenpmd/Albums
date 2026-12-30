@@ -18,6 +18,11 @@ struct AlbumGridItem: UIViewControllerRepresentable {
     let choose: () -> Void
     let open: () -> Void
     let delete: () -> Void
+    /// The albums that a drag from this one takes, with this one first.
+    let dragged: () -> [Album]
+
+    /// What a tap does, and Return on a keyboard.
+    var press: () -> Void { isChosen == nil ? open : choose }
 
     func makeUIViewController(context: Context) -> AlbumGridItemController {
         AlbumGridItemController(item: self)
@@ -63,16 +68,21 @@ final class AlbumGridItemController: UIViewController, UIContextMenuInteractionD
             album: item.album,
             coverPixelSize: item.coverPixelSize,
             isChosen: item.isChosen,
-            choose: item.choose,
-            open: item.open,
+            press: item.press,
             share: { [weak self] in self?.share() },
             delete: item.delete
         )
     }
 
+    override func loadView() {
+        view = AlbumGridItemView()
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
+        // One group, so that the arrow keys go through all of it and Tab goes past it.
+        view.focusGroupIdentifier = "albums"
 
         addChild(host)
         host.view.translatesAutoresizingMaskIntoConstraints = false
@@ -86,6 +96,40 @@ final class AlbumGridItemController: UIViewController, UIContextMenuInteractionD
         host.didMove(toParent: self)
 
         view.addInteraction(UIContextMenuInteraction(delegate: self))
+        if AlbumDrop.isOn {
+            view.addInteraction(UIDragInteraction(delegate: self))
+        }
+    }
+
+    /// The ring that shows where the keyboard is. It's Music's: around the
+    /// cover, with the cover's own corners
+    /// (`VerticalLockupCollectionViewCell.layoutSubviews` in iOS 26.1).
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        view.focusEffect = UIFocusHaloEffect(roundedRect: cover, cornerRadius: 7, curve: .continuous)
+    }
+
+    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
+        super.didUpdateFocus(in: context, with: coordinator)
+        if context.nextFocusedView === view {
+            LogFile.write("[screen] the keyboard is on \(item.album.logName)")
+        }
+    }
+
+    /// Return does what a tap does. The keys go to the first responder, which
+    /// the album is while the keyboard is on it.
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        guard presses.contains(where: { $0.key?.keyCode == .keyboardReturnOrEnter || $0.key?.keyCode == .keypadEnter }) else {
+            super.pressesBegan(presses, with: event)
+            return
+        }
+        LogFile.write("[screen] Return pressed on \(item.album.logName)")
+        item.press()
+    }
+
+    /// The cover is a square at the top, as wide as the cell.
+    private var cover: CGRect {
+        CGRect(x: 0, y: 0, width: view.bounds.width, height: view.bounds.width)
     }
 
     func fittingSize(width: CGFloat) -> CGSize {
@@ -198,6 +242,94 @@ final class AlbumGridItemController: UIViewController, UIContextMenuInteractionD
     }
 }
 
+// MARK: - Dragging out
+
+/// A drag takes an album to another app as its link, as a drag from Music
+/// does (`public.url`, iOS 26.1), under a picture of the cover alone. From a
+/// chosen album it takes every chosen one, as in Photos.
+extension AlbumGridItemController: UIDragInteractionDelegate {
+    func dragInteraction(_ interaction: UIDragInteraction, itemsForBeginning session: any UIDragSession) -> [UIDragItem] {
+        let dragItems = item.dragged().map(dragItem)
+        // iOS asks for every album's picture before it shows the first one, and
+        // its stack shows four at most, with the number of all of them. The four
+        // are measured on iPadOS 27.2, which has no name for them.
+        for hidden in dragItems.dropFirst(4) { hidden.previewProvider = { nil } }
+        return dragItems
+    }
+
+    /// The items are asked for at every touch and hold. This comes once the finger moves.
+    func dragInteraction(_ interaction: UIDragInteraction, sessionWillBegin session: any UIDragSession) {
+        LogFile.write("[screen] drag started with \(session.items.count) album(s) from \(item.album.logName)")
+    }
+
+    /// A tap on another album while a finger holds the drag adds that one.
+    func dragInteraction(
+        _ interaction: UIDragInteraction,
+        itemsForAddingTo session: any UIDragSession,
+        withTouchAt point: CGPoint
+    ) -> [UIDragItem] {
+        let taken = session.items.compactMap { $0.localObject as? Album.ID }
+        let albums = item.dragged().filter { !taken.contains($0.id) }
+        LogFile.write("[screen] \(albums.count) album(s) added to the drag")
+        return albums.map(dragItem)
+    }
+
+    /// The other albums' covers may not be on the screen, so only this one lifts.
+    func dragInteraction(
+        _ interaction: UIDragInteraction,
+        previewForLifting dragItem: UIDragItem,
+        session: any UIDragSession
+    ) -> UITargetedDragPreview? {
+        guard dragItem.localObject as? Album.ID == item.album.id else { return nil }
+        return UITargetedDragPreview(view: host.view, parameters: coverParameters)
+    }
+
+    func dragInteraction(_ interaction: UIDragInteraction, session: any UIDragSession, didEndWith operation: UIDropOperation) {
+        LogFile.write("[screen] drag ended, \(operation == .copy ? "dropped" : "not dropped", privacy: .public)")
+    }
+
+    private func dragItem(for album: Album) -> UIDragItem {
+        let provider = NSItemProvider(object: album.url as NSURL)
+        provider.registerDataRepresentation(for: .draggedAlbum, visibility: .ownProcess) { completion in
+            completion(Data(), nil)
+            return nil
+        }
+        let dragItem = UIDragItem(itemProvider: provider)
+        dragItem.localObject = album.id
+        dragItem.previewProvider = { [weak self] in self?.dragPreview(of: album) }
+        return dragItem
+    }
+
+    /// What iOS shows once it draws the drag itself, about a second after it
+    /// began. The album under the finger needs a picture here too, or it
+    /// disappears when iOS stacks the others on it.
+    private func dragPreview(of album: Album) -> UIDragPreview? {
+        guard album.id != item.album.id else {
+            return UIDragPreview(view: host.view, parameters: coverParameters)
+        }
+        guard let image = ArtworkLoader.shared.savedImage(for: album, pixelSize: item.coverPixelSize) else { return nil }
+        let picture = UIImageView(image: image)
+        picture.contentMode = .scaleAspectFit
+        picture.frame = cover
+        return UIDragPreview(view: picture, parameters: coverParameters)
+    }
+
+    private var coverParameters: UIDragPreviewParameters {
+        let parameters = UIDragPreviewParameters()
+        parameters.backgroundColor = .clear
+        parameters.visiblePath = UIBezierPath(roundedRect: cover, cornerRadius: 7)
+        return parameters
+    }
+}
+
+/// The view behind one album, which an iPad's keyboard can reach. Tab goes to
+/// the grid, and the arrow keys go from album to album.
+private final class AlbumGridItemView: UIView {
+    override var canBecomeFocused: Bool { true }
+    /// So that UIKit makes the album the first responder while the keyboard is on it.
+    override var canBecomeFirstResponder: Bool { true }
+}
+
 /// The cell itself: tapping it opens the album in Apple Music, or chooses it
 /// while the library selects. Its accessibility actions repeat the long-press
 /// menu for VoiceOver.
@@ -205,15 +337,14 @@ struct AlbumGridButton: View {
     let album: Album
     let coverPixelSize: Int
     let isChosen: Bool?
-    let choose: () -> Void
-    let open: () -> Void
+    let press: () -> Void
     let share: () -> Void
     let delete: () -> Void
     /// Whether the cell shows the album's cover, which only the listing's pictures track (DemoLibrary.isOn).
     @State private var showsCover = false
 
     var body: some View {
-        Button(action: isChosen == nil ? open : choose) {
+        Button(action: press) {
             AlbumGridCell(
                 album: album,
                 coverPixelSize: coverPixelSize,
