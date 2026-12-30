@@ -47,6 +47,7 @@ struct Bench: View {
             ForEach(Self.texts.keys.sorted(), id: \.self) { name in
                 item(name).onDrag { NSItemProvider(object: Self.texts[name]! as NSString) }
             }
+            TwoSongs().frame(maxWidth: .infinity).frame(height: 40)
             Text(got)
                 .font(.footnote)
                 .accessibilityIdentifier("got")

@@ -246,6 +246,23 @@ final class DragTests: AlbumsTests {
         shot("across-\(name)")
     }
 
+    /// Two songs of one album in one drag, into a library without it and then again. The first drop adds the album, so nothing is wrong with it. An album link goes first, because the first drag after a simulator starts can be lost.
+    @MainActor
+    func testDropTwoSongs() {
+        turn(.portrait)
+        let app = XCUIApplication(bundleIdentifier: Self.bundle)
+        app.launchArguments = ["-ShareLog", "NO"]
+        app.launch(); pause(4)
+        let bench = bench()
+        for (label, name) in [("Album link", "album"), ("Two songs", "two-songs"), ("Two songs", "two-songs-again")] {
+            bench.activate(); pause(2)
+            carry(middle(bench.staticTexts[label].firstMatch, 0.5), to: Self.bundle, name)
+            closeAlert(app)
+            log("in the library: \(albumsOnScreen(app).map(\.label))")
+        }
+        bench.terminate(); app.terminate()
+    }
+
     /// Links and text carried from the bench into Albums, and albums from Albums to the bench. Albums' own library, which starts empty.
     @MainActor
     func testDragAcross() {
