@@ -1,0 +1,199 @@
+import XCTest
+
+/// LAB (Dec 30, 2026): Ammy's screens upright and on both sides of an iPhone.
+final class AmmyTests: SidesCase {
+    private var endpoint: String { "https://\(environment["LAB_HOST"] ?? "127.0.0.1")/now-playing" }
+    private var song: [String] { environment["LAB_SONG"].map { ["-demoStoreID", $0] } ?? [] }
+
+    @MainActor
+    private func launch(_ arguments: [String]) -> XCUIApplication {
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication(bundleIdentifier: "com.local.ammy")
+        // -ShareLog NO answers the App Analytics page, so nothing is ever sent.
+        app.launchArguments = arguments + ["-ShareLog", "NO"]
+        app.launch()
+        _ = app.wait(for: .runningForeground, timeout: 20)
+        return app
+    }
+
+    /// Ammy sending the demo's song to the receiver on this Mac.
+    @MainActor
+    private func sending() -> XCUIApplication {
+        let app = launch(["-relay_endpoint", endpoint] + song)
+        let connected = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH ', Connected'")).firstMatch
+        let deadline = Date().addingTimeInterval(45)
+        while !connected.exists && Date() < deadline { answerSystemQuestion(["Allow", "OK"], wait: 0.5) }
+        let playing = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Now Playing' AND NOT label CONTAINS 'Not Playing'")).firstMatch.waitForExistence(timeout: 20)
+        log("Ammy is \(connected.exists ? "connected" : "not connected") and \(playing ? "shows the song" : "shows no song")")
+        pause(2.5)
+        return app
+    }
+
+    /// The App Analytics page of a new install. Nobody answers it here.
+    @MainActor
+    func testFirst() {
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication(bundleIdentifier: "com.local.ammy")
+        app.launch()
+        _ = app.buttons["Don’t Share"].firstMatch.waitForExistence(timeout: 20)
+        pause(2.5)
+        around(app, "page")
+        if ways.count > 1 { hold(.landscapeLeft); scroll(app, by: 0.6); capture(app, "page-left-scrolled"); hold(.portrait) }
+        app.terminate()
+    }
+
+    /// iOS's question about Apple Music, and the row at the top after a no.
+    @MainActor
+    func testAccess() {
+        let app = launch(song)
+        if springboard.alerts.firstMatch.waitForExistence(timeout: 15) { around(app, "access-question") } else { log("no question about Apple Music") }
+        hold(.portrait)
+        answerSystemQuestion(["Don’t Allow", "Don't Allow"], wait: 2)
+        around(app, "access-denied")
+        hold(.portrait)
+        app.terminate()
+    }
+
+    /// The main screen while Ammy sends, its end, History without entries, and the version's menu.
+    @MainActor
+    func testMain() {
+        let app = sending()
+        around(app, "main")
+        hold(.portrait); scroll(app, by: 0.5, times: 2)
+        around(app, "main-end")
+        for (tag, to) in each {
+            hold(to); toTop(app)
+            scroll(app, by: 0.3); capture(app, "main-scrolled-\(tag)")
+            scroll(app, by: 0.5, times: 2); capture(app, "main-bottom-\(tag)"); places(app, "main-bottom-\(tag)")
+            menu(of: app.staticTexts["Version"].firstMatch.exists ? app.staticTexts["Version"].firstMatch : app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Version'")).firstMatch, in: app, "version-menu-\(tag)")
+        }
+        hold(.portrait)
+        if tap(["History"], in: app) { around(app, "history-empty"); hold(.portrait); back(app) }
+        // The whole way there and back on the side, where the page's copy of the bar shows.
+        if ways.count > 1 {
+            hold(.landscapeLeft); toTop(app)
+            let history = app.buttons["History"].firstMatch
+            if reach(history, in: app, "History") { history.tap(); pause(2); capture(app, "history-empty-left-pushed"); back(app); capture(app, "main-left-returned"); places(app, "main-left-returned") }
+            hold(.portrait)
+        }
+        app.terminate()
+    }
+
+    /// Editing the URL and the key while Ammy sends, so that Stop and Restart are both there, and Start after Stop.
+    @MainActor
+    func testEditing() {
+        let app = sending()
+        for (tag, to) in each {
+            hold(to); toTop(app)
+            let url = app.textFields["URL"].firstMatch
+            guard reach(url, in: app, "the URL field") else { continue }
+            edit(url, in: app); capture(app, "url-\(tag)"); places(app, "url-\(tag)")
+            url.typeText("x"); pause(1); capture(app, "url-typed-\(tag)"); places(app, "url-typed-\(tag)")
+            url.typeText("\n"); pause(1.5); capture(app, "key-\(tag)"); places(app, "key-\(tag)")
+            let key = app.secureTextFields["Key"].firstMatch
+            if key.exists { key.typeText("\n"); pause(1.5) }
+            toTop(app); capture(app, "edited-\(tag)"); places(app, "edited-\(tag)")
+        }
+        if ways.count > 1 {
+            hold(.portrait); toTop(app)
+            edit(app.textFields["URL"].firstMatch, in: app)
+            hold(.landscapeLeft); capture(app, "url-turned-left"); places(app, "url-turned-left")
+            hold(.portrait); capture(app, "url-turned-again")
+            app.textFields["URL"].firstMatch.typeText("\n"); pause(1)
+            let key = app.secureTextFields["Key"].firstMatch
+            if key.exists { key.typeText("\n"); pause(1.5) }
+        }
+        hold(.portrait); toTop(app)
+        if tap(["Stop"], in: app) { around(app, "stopped") }
+        hold(.portrait)
+        app.terminate()
+    }
+
+    /// A receiver that isn't there: the row at the top, the alert, and History with entries.
+    @MainActor
+    func testFailure() {
+        let app = launch(["-relay_endpoint", "https://127.0.0.1:9/now-playing"] + song)
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Connection Failed'")).firstMatch
+        let deadline = Date().addingTimeInterval(60)
+        while !row.exists && Date() < deadline { answerSystemQuestion(["Allow", "OK"], wait: 0.5) }
+        around(app, "failed-row"); hold(.portrait)
+        if tap(["Try Again"], in: app) {
+            if app.alerts.firstMatch.waitForExistence(timeout: 30) { around(app, "failed-alert") } else { log("no alert") }
+            hold(.portrait)
+            tap(["Cancel", "OK"], in: app)
+        }
+        for _ in 0..<9 where tap(["Start"], in: app, wait: 4, rest: 0.5) {
+            _ = app.alerts.firstMatch.waitForExistence(timeout: 30)
+            tap(["Cancel", "OK"], in: app, rest: 1)
+        }
+        if tap(["History"], in: app) {
+            around(app, "history")
+            hold(.portrait); scroll(app, by: 0.25)
+            around(app, "history-middle")
+            for (tag, to) in each {
+                hold(to); toTop(app)
+                if tap(["Clear"], in: app) { capture(app, "clear-\(tag)"); places(app, "clear-\(tag)"); tapAt(app, 0.2, 0.9) }
+                menu(of: app.cells.element(boundBy: 0), in: app, "entry-menu-\(tag)")
+            }
+            if ways.count > 1 { hold(.landscapeLeft); tap(["Failures"], in: app); capture(app, "history-failures-left"); scroll(app, by: 0.5, times: 4); capture(app, "history-end-left") }
+        }
+        hold(.portrait)
+        app.terminate()
+    }
+
+    /// An empty URL, an address without a scheme with the question about HTTPS, and one that can't be used.
+    @MainActor
+    func testAddresses() {
+        var app = launch(["-relay_endpoint", ""] + song)
+        pause(2)
+        around(app, "empty"); hold(.portrait)
+        app.terminate()
+        app = launch(["-relay_endpoint", "example.com"] + song)
+        pause(3)
+        if tap(["Stop"], in: app, wait: 1) { log("it had started by itself") }
+        if tap(["Start"], in: app) {
+            if app.alerts.firstMatch.waitForExistence(timeout: 10) { around(app, "https-alert") } else { log("no question about HTTPS") }
+            hold(.portrait); tap(["Cancel"], in: app)
+        }
+        app.terminate()
+        app = launch(["-relay_endpoint", "http://example.com"] + song)
+        pause(3)
+        around(app, "url-problem"); hold(.portrait)
+        app.terminate()
+    }
+
+    /// The scanner's sheet in the lab's own build: with no camera, and with a gray picture in the camera's place.
+    @MainActor
+    func testScanner() {
+        for (name, extra) in [("scanner", [String]()), ("camera", ["-labCamera"])] {
+            let app = launch(["-relay_endpoint", ""] + song + extra)
+            pause(2)
+            let row = app.buttons["Scan QR Code"].firstMatch
+            guard reach(row, in: app, "Scan QR Code") else { continue }
+            row.tap(); pause(2.5)
+            answerSystemQuestion(["Don’t Allow", "Don't Allow"], wait: 1)
+            around(app, name); hold(.portrait)
+            app.terminate()
+        }
+    }
+
+    /// The largest text size: the main screen, its end, both buttons, and a field being edited.
+    @MainActor
+    func testLarge() {
+        let app = sending()
+        around(app, "large"); hold(.portrait)
+        for (tag, to) in each.reversed() {
+            hold(to); toTop(app)
+            let url = app.textFields["URL"].firstMatch
+            guard reach(url, in: app, "the URL field") else { continue }
+            edit(url, in: app); url.typeText("x"); pause(1); capture(app, "large-url-\(tag)"); places(app, "large-url-\(tag)")
+            url.typeText("\n"); pause(1)
+            let key = app.secureTextFields["Key"].firstMatch
+            if key.exists { key.typeText("\n"); pause(1.5) }
+            capture(app, "large-edited-\(tag)"); places(app, "large-edited-\(tag)")
+            scroll(app, by: 0.5, times: 6); capture(app, "large-end-\(tag)"); places(app, "large-end-\(tag)")
+        }
+        hold(.portrait)
+        app.terminate()
+    }
+}

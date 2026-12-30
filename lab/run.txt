@@ -1,1 +1,3 @@
-two-songs.sh
+sides-apple.sh
+sides-ammy.sh
+sides-nuzzle.sh

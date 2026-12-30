@@ -161,13 +161,16 @@ class LabCase: XCTestCase {
         pause(1.5)
     }
 
+    /// Where across the window `scroll` puts its finger.
+    var grip: CGFloat { 0.5 }
+
     /// Drags the page by a part of its window's height, up when `part` is over 0. On a Pro Max on its side `swipeUp` moved nothing.
     @MainActor
     func scroll(_ app: XCUIApplication, by part: CGFloat, times: Int = 1) {
         let window = app.windows.firstMatch
         for _ in 0..<times {
-            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55 + part / 2))
-                .press(forDuration: 0.03, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55 - part / 2)), withVelocity: .default, thenHoldForDuration: 0.1)
+            window.coordinate(withNormalizedOffset: CGVector(dx: grip, dy: 0.55 + part / 2))
+                .press(forDuration: 0.03, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: grip, dy: 0.55 - part / 2)), withVelocity: .default, thenHoldForDuration: 0.1)
             pause(0.5)
         }
         pause(1)
