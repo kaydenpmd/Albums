@@ -1,2 +1,1 @@
-ammy-last-se.sh
-ammy-last-promax.sh
+words-se.sh

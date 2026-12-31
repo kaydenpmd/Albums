@@ -368,7 +368,8 @@ final class AmmyTests: SidesCase {
                 let frame = row.frame, top: CGFloat = window.frame.width > height ? 8 : height > 700 ? 70 : 30
                 let up = place == "high" ? frame.minY - top : frame.maxY - (bar - 6)
                 if abs(up) < 6 || (place == "low" && up < 0) { return }
-                let from = up > 0 ? bar - 14 : top + 30, to = min(max(from - up, top + 6), bar - 8)
+                // Upright, iOS 26 gives the page no touch from the bar's top down, and the bar starts well above its button.
+                let from = up > 0 ? bar - (window.frame.width > height ? 14 : 60) : top + 30, to = min(max(from - up, top + 6), bar - 8)
                 func at(_ y: CGFloat) -> XCUICoordinate { window.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: y / height)) }
                 at(from).press(forDuration: 0.05, thenDragTo: at(to), withVelocity: .slow, thenHoldForDuration: 0.4)
                 pause(0.8)
@@ -378,6 +379,8 @@ final class AmmyTests: SidesCase {
         @discardableResult
         func open() -> Bool {
             guard row.exists else { log("ROOM no row to tap"); return false }
+            // A slow drag that starts on the row counts as a tap on it, and a second tap would close the popup.
+            if text.exists { log("ROOM the drag had opened it"); return true }
             let frame = row.frame, end = min(frame.maxY, app.buttons["Stop"].firstMatch.frame.minY - 4), start = max(frame.minY, 4)
             guard end - start > 24 else { log("ROOM the row is behind the buttons, at \(frame.integral)"); return false }
             row.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: ((start + end) / 2 - frame.minY) / frame.height)).tap(); pause(1.5)
@@ -403,6 +406,29 @@ final class AmmyTests: SidesCase {
         open(); say("side-0-left")
         for (tag, to) in [("1-upright", UIDeviceOrientation.portrait), ("2-left", .landscapeLeft)] { hold(to); say("side-\(tag)") }
         hold(.portrait)
+        app.terminate()
+    }
+
+    /// Every word of the Status row, each way the phone is held, at the text size that's set. A row that's taller than its two lines has a broken word. The script stops the receiver when the log says so.
+    @MainActor
+    func testWords() {
+        let app = sending()
+        func word(_ word: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Status, \(word)' OR (label == 'Status' AND value == '\(word)')")).firstMatch }
+        func show(_ name: String) {
+            for (tag, to) in each {
+                hold(to); toTop(app)
+                let cell = app.cells.containing(NSPredicate(format: "label BEGINSWITH 'Status'")).firstMatch, there = word(name)
+                let button = app.buttons.matching(NSPredicate(format: "label == 'Status, More Info'")).firstMatch
+                log("WORD \(name) \(tag): \(there.exists ? "there" : "MISSING"), the row is \(cell.exists ? "\(cell.frame)" : "nowhere"), the text \(there.exists ? "\(there.frame)" : "nowhere"), the button \(button.exists ? "\(button.frame)" : "isn't there")")
+                capture(app, "word-\(name.lowercased())-\(tag)")
+            }
+            hold(.portrait)
+        }
+        show("Connected")
+        log("WORDS stop the receiver")
+        if word("Reconnecting").waitForExistence(timeout: 100) { show("Reconnecting") } else { log("WORD Reconnecting never came") }
+        toTop(app)
+        if tap(["Stop"], in: app) { pause(1.5); show("Disconnected") } else { log("WORD no Stop to tap") }
         app.terminate()
     }
 
