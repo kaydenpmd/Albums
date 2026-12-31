@@ -1,2 +1,2 @@
-next-se.sh
-next-promax.sh
+nuzzle-more-se.sh
+nuzzle-more-promax.sh

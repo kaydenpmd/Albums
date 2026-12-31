@@ -44,6 +44,21 @@ class SidesCase: LabCase {
     @MainActor
     func toTop(_ app: XCUIApplication) { scroll(app, by: -0.5, times: 3) }
 
+    /// On a side a drag up starts over the buttons. At the largest text size they span the page, and iOS 26 gives the page no touch from the bar's top down.
+    @MainActor
+    override func scroll(_ app: XCUIApplication, by part: CGFloat, times: Int = 1) {
+        let window = app.windows.firstMatch, frame = window.frame
+        let bar = ["Stop", "Start", "Restart", "Turn Off"].map { app.buttons[$0].firstMatch }.filter(\.exists).map(\.frame.minY).min() ?? .infinity
+        guard part > 0, frame.width > frame.height, bar < frame.height, !app.keyboards.firstMatch.exists else { super.scroll(app, by: part, times: times); return }
+        let across = grip(in: frame), from = (bar - 10) / frame.height
+        for _ in 0..<times {
+            window.coordinate(withNormalizedOffset: CGVector(dx: across, dy: from))
+                .press(forDuration: 0.03, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: across, dy: max(0.04, from - part))), withVelocity: .default, thenHoldForDuration: 0.1)
+            pause(0.5)
+        }
+        pause(1)
+    }
+
     /// The page's back button, whatever it says.
     @MainActor
     func back(_ app: XCUIApplication) {

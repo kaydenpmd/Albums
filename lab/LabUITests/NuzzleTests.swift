@@ -105,7 +105,7 @@ final class NuzzleTests: SidesCase {
             around(app, "toy-\(toy)")
             for (tag, to) in each {
                 hold(to); toTop(app)
-                scroll(app, by: 0.5, times: 4); capture(app, "toy-\(toy)-end-\(tag)"); places(app, "toy-\(toy)-end-\(tag)")
+                scroll(app, by: 0.5, times: 7); capture(app, "toy-\(toy)-end-\(tag)"); places(app, "toy-\(toy)-end-\(tag)")
             }
             hold(.portrait)
             app.terminate()
@@ -431,7 +431,8 @@ final class NuzzleTests: SidesCase {
         for (tag, to) in each {
             hold(to); toTop(app)
             scroll(app, by: 0.4, times: 2); capture(app, "large-scrolled-\(tag)")
-            scroll(app, by: 0.5, times: 8); capture(app, "large-end-\(tag)"); places(app, "large-end-\(tag)")
+            for part in 1...4 { scroll(app, by: 0.5, times: 3); capture(app, "large-part\(part)-\(tag)") }
+            scroll(app, by: 0.5, times: 3); capture(app, "large-end-\(tag)"); places(app, "large-end-\(tag)")
         }
         hold(.portrait)
         app.terminate()
