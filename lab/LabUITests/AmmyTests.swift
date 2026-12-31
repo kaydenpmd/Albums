@@ -321,6 +321,31 @@ final class AmmyTests: SidesCase {
         app.terminate()
     }
 
+    /// A field tapped after the address was edited, so that Restart is there before the keyboard comes up: where the field is then, and where Key is after Return. Upright, and twice right after a turn. At the largest text size on a Pro Max with iOS 27.2, the keyboard hid the address once (run 52934432061).
+    @MainActor
+    func testTapAgain() {
+        let app = sending()
+        let address = app.textFields["Address"].firstMatch, key = app.secureTextFields["Key"].firstMatch
+        func say(_ field: XCUIElement, _ when: String) {
+            guard field.exists else { log("AGAIN \(when): the field isn't on the page, so it's HIDDEN"); return }
+            let top = ["Restart", "Stop", "Start"].map { app.buttons[$0].firstMatch }.filter(\.exists).map(\.frame.minY).min() ?? .infinity
+            log("AGAIN \(when): \(field.label) is at \(field.frame.minY) to \(field.frame.maxY), the buttons start at \(top), the keyboard is \(app.keyboards.firstMatch.exists ? "up" : "down"), so it's \(field.frame.maxY <= top ? "in sight" : "HIDDEN")")
+        }
+        for (round, onKey) in [false, false, true, false, true, false, true, false].enumerated() {
+            let turned = ways.count > 1 && (round == 3 || round == 4)
+            if turned { hold(.landscapeLeft); pause(1) }
+            hold(.portrait); toTop(app)
+            let field = onKey ? key : address, name = "\(round)\(turned ? " after a turn" : "")"
+            guard reachField(field, in: app, "the field") else { continue }
+            field.tap(); pause(0.5); say(field, "\(name) tapped"); pause(1.5); say(field, "\(name) two seconds later")
+            capture(app, "again-\(round)")
+            field.typeText("x"); pause(1.2); say(field, "\(name) typed")
+            field.typeText("\n"); pause(1.5)
+            if !onKey, key.exists { say(key, "\(name) on Key after Return"); capture(app, "again-return-\(round)"); key.typeText("\n"); pause(1.5) }
+        }
+        app.terminate()
+    }
+
     /// The largest text size: the main screen, its end, both buttons, and a field being edited.
     @MainActor
     func testLarge() {
