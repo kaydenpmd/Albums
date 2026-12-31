@@ -1,4 +1,1 @@
-held.sh
-typing-26.sh
-upright-nuzzle.sh
-upright-ammy.sh
+lift-fix.sh

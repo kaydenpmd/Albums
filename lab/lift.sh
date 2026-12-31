@@ -6,7 +6,7 @@ APP=Nuzzle; unpack Nuzzle-rel-lab Nuzzle-fix-lab
 export SIDE=portrait
 for ONE in 'se|iPhone SE \(3rd generation\)' "$@"; do
   device "${ONE%%|*}" "${ONE#*|}"; settings dark large
-  for B in rel fix; do install Nuzzle-$B-lab; LIMIT=1700 run "-$B" NuzzleTests/testLift NuzzleTests/testDrags; keep "$B"; done
+  for B in ${BUILDS:-rel fix}; do install Nuzzle-$B-lab; LIMIT=1700 run "-$B" NuzzleTests/testLift NuzzleTests/testDrags; keep "$B"; done
   limit 60 xcrun simctl shutdown "$UDID"
 done
 cat out/*/log.txt
