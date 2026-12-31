@@ -121,6 +121,8 @@ final class AmmyTests: SidesCase {
             let url = app.textFields["Address"].firstMatch
             guard reachField(url, in: app, "the Address field") else { continue }
             edit(url, in: app); capture(app, "url-\(tag)"); places(app, "url-\(tag)")
+            tapKey(app, "\(tag)-untyped")
+            toTop(app); if reachField(url, in: app, "the Address field after Key") { url.tap(); pause(1.5) }
             url.typeText("x"); pause(1); capture(app, "url-typed-\(tag)"); places(app, "url-typed-\(tag)")
             tapKey(app, tag)
             toTop(app); if reachField(url, in: app, "the Address field again") { url.tap(); pause(1.5) }
