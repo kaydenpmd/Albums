@@ -503,6 +503,16 @@ final class AmmyTests: SidesCase {
         }
     }
 
+    /// What a double tap of VoiceOver does on Stop and on Start. The lab's Ammy makes VoiceOver's call every eight seconds and logs it, so the test only waits.
+    @MainActor
+    func testActivate() {
+        for bar in (environment["LAB_BARS"] ?? "0").split(separator: ",").map(String.init) {
+            let app = sending(["-labActivate", "YES", "-labBar", bar])
+            pause(45); capture(app, "activate-\(bar)")
+            app.terminate()
+        }
+    }
+
     /// The tap on Status that opened nothing at the page's end, on the largest iPhone with iOS 27.2 at the largest text size. A short drag with a stop at its end can hold the Version row long enough for its Copy menu, and a tap then only closes the menu.
     @MainActor
     func testHighTap() {

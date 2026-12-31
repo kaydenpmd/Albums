@@ -1,1 +1,1 @@
-below-se.sh
+activate-se.sh

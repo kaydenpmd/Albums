@@ -1,1 +1,1 @@
-odd-promax.sh
+activate-se.sh
