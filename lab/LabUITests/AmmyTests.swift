@@ -21,8 +21,14 @@ final class AmmyTests: SidesCase {
     private func sending() -> XCUIApplication {
         let app = launch(["-relay_endpoint", endpoint] + song)
         let connected = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH ', Connected'")).firstMatch
-        let deadline = Date().addingTimeInterval(45)
-        while !connected.exists && Date() < deadline { answerSystemQuestion(["Allow", "OK"], wait: 0.5) }
+        // A new simulator's first connection can take longer than Ammy waits for one.
+        for attempt in 1...4 {
+            let deadline = Date().addingTimeInterval(45)
+            while !connected.exists && Date() < deadline { answerSystemQuestion(["Allow", "OK"], wait: 0.5) }
+            if connected.exists { break }
+            log("not connected in try \(attempt)")
+            app.terminate(); pause(2); app.launch()
+        }
         // The section's title says Now Playing since Dec 30, 2026, so the card is found by its artist.
         let playing = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Cardi B'")).firstMatch.waitForExistence(timeout: 20)
         log("Ammy is \(connected.exists ? "connected" : "not connected") and \(playing ? "shows the song" : "shows no song")")
@@ -141,6 +147,36 @@ final class AmmyTests: SidesCase {
             let key = app.secureTextFields["Key"].firstMatch
             if key.exists { key.typeText("\n"); pause(1.5) }
         }
+        hold(.portrait); toTop(app)
+        if tap(["Stop"], in: app) { around(app, "stopped") }
+        hold(.portrait)
+        app.terminate()
+    }
+
+    /// The simulator's first connection, before the tests that show Ammy sending. An uninstall after it takes away what History then has.
+    @MainActor
+    func testConnect() { sending().terminate() }
+
+    /// A turn while the address is edited: the field keeps the keyboard and what was typed, and it's in sight each way. Then the keyboard closes on a side and the buttons are back, and then Stop, each way.
+    @MainActor
+    func testTurnTyping() {
+        let app = sending()
+        let window = app.windows.firstMatch, address = app.textFields["Address"].firstMatch
+        guard reachField(address, in: app, "the Address field") else { app.terminate(); return }
+        edit(address, in: app)
+        for (tag, to) in [("upright", UIDeviceOrientation.portrait), ("left", .landscapeLeft), ("right", .landscapeRight), ("again", .portrait)] {
+            hold(to); pause(1)
+            guard app.keyboards.firstMatch.exists else { log("TURN \(tag): THE KEYBOARD CLOSED"); capture(app, "turn-typing-\(tag)"); break }
+            let before = "\(address.value ?? "")".count
+            app.typeText("x"); pause(1)
+            let frame = address.frame, top = [app.keyboards.firstMatch, app.buttons["Passwords"].firstMatch].filter(\.exists).map(\.frame.minY).min() ?? window.frame.height
+            log("TURN \(tag): Address \((address.value(forKey: "hasKeyboardFocus") as? Bool) == true ? "has" : "DOESN'T HAVE") the keyboard and \("\(address.value ?? "")".count - before) letter more, at \(frame.minY) to \(frame.maxY), what covers the page starts at \(top), so it's \(frame.minY >= 0 && frame.maxY <= top + 0.5 ? "in sight" : "NOT IN SIGHT")")
+            capture(app, "turn-typing-\(tag)"); places(app, "turn-typing-\(tag)")
+        }
+        hold(.landscapeLeft); pause(0.5)
+        for _ in 0..<2 where app.keyboards.firstMatch.exists { app.typeText("\n"); pause(1.5) }
+        log("TURN closed: the keyboard is \(app.keyboards.firstMatch.exists ? "STILL THERE" : "gone")")
+        capture(app, "turn-closed-left"); places(app, "turn-closed-left")
         hold(.portrait); toTop(app)
         if tap(["Stop"], in: app) { around(app, "stopped") }
         hold(.portrait)

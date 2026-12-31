@@ -3,7 +3,8 @@ import XCTest
 /// LAB (Dec 30, 2026): what the tests of Ammy, Nuzzle and Apple's own apps on an iPhone's side share.
 class SidesCase: LabCase {
     /// At the leading edge, because a drag that starts on a slider moves it, and on a phone's side one in the middle would start on the buttons at the bottom.
-    override var grip: CGFloat { 0.03 }
+    /// On the side of a phone with a Dynamic Island the rows start 82 pt from the edge, and a drag that starts farther out moved nothing there on the island's side.
+    override func grip(in window: CGRect) -> CGFloat { window.width > window.height && window.width > 700 ? 88 / window.width : 0.03 }
 
     /// How the phone is held, one after the other: upright alone, to compare two builds, or upright, on both sides and upright again when LAB_SIDE is all.
     var ways: [(String, UIDeviceOrientation)] {
