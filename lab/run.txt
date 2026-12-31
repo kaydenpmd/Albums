@@ -1,4 +1,1 @@
-lift.sh
-sides-nuzzle.sh
-sides-ammy.sh
-more27.sh
+lift-fix-se.sh

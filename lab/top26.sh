@@ -6,7 +6,7 @@ APP=Nuzzle; unpack Nuzzle-side-lab
 device se 'iPhone SE \(3rd generation\)'; settings dark large
 export SIDE=all; install Nuzzle-side-lab; LIMIT=700 run -top NuzzleTests/testTopOfPage; keep top
 install Nuzzle-side-lab; LIMIT=900 run -held NuzzleTests/testHeldTurn; keep held
-[ -n "$LIFTS" ] && { export SIDE=portrait; install Nuzzle-side-lab; LIMIT=1700 run -side NuzzleTests/testLift NuzzleTests/testDrags; keep side; }
+[ -n "${LIFTS:-}" ] && { export SIDE=portrait; install Nuzzle-side-lab; LIMIT=1700 run -side NuzzleTests/testLift NuzzleTests/testDrags; keep side; }
 limit 60 xcrun simctl shutdown "$UDID"
 cat out/*/log.txt
 exit 0
