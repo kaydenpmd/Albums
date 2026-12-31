@@ -1,4 +1,4 @@
-sides-ammy.sh
+lift.sh
 sides-nuzzle.sh
-upright.sh
-duo.sh
+sides-ammy.sh
+more27.sh
