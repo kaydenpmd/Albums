@@ -8,7 +8,6 @@ for ONE in 'se|iPhone SE \(3rd generation\)' 'promax|iPhone \d+ Pro Max'; do
   export SIDE=all
   install Nuzzle-side; run -side NuzzleTests/testRunning NuzzleTests/testHeldTurn; keep running
   install Nuzzle-side; LIMIT=1500 run -side NuzzleTests/testFirst NuzzleTests/testNoToy NuzzleTests/testDemo; keep screens
-  settings dark accessibility-extra-extra-extra-large; install Nuzzle-side; run -side NuzzleTests/testLarge
   limit 60 xcrun simctl shutdown "$UDID"
 done
 cat out/*/log.txt

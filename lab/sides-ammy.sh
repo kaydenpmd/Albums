@@ -9,7 +9,6 @@ for ONE in 'se|iPhone SE \(3rd generation\)' 'promax|iPhone \d+ Pro Max'; do
   export SIDE=all
   install Ammy-side; run -side AmmyTests/testFirst
   install Ammy-side; music; LIMIT=1500 run -side AmmyTests/testMain AmmyTests/testEditing; keep side
-  settings dark accessibility-extra-extra-extra-large; install Ammy-side; music; run -side AmmyTests/testLarge
   limit 60 xcrun simctl shutdown "$UDID"
 done
 cat out/*/log.txt

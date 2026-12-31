@@ -93,6 +93,25 @@ final class AmmyTests: SidesCase {
         app.terminate()
     }
 
+    /// A tap on Key while the address is edited, after the drag that brings Key over the keyboard or the buttons.
+    @MainActor
+    private func tapKey(_ app: XCUIApplication, _ tag: String) {
+        let key = app.secureTextFields["Key"].firstMatch
+        func top() -> CGFloat { min(app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame.minY : .infinity, ["Stop", "Restart"].map { app.buttons[$0].firstMatch }.filter(\.isHittable).map(\.frame.minY).min() ?? .infinity) }
+        let window = app.windows.firstMatch
+        log("KEY \(tag): Key is at \(key.exists ? "\(key.frame)" : "nowhere"), the keyboard or the buttons start at \(top())")
+        for _ in 0..<4 where !key.exists || key.frame.maxY > top() - 2 {
+            let from = window.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0)).withOffset(CGVector(dx: 0, dy: min(top(), window.frame.height) - 24))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -60)), withVelocity: .slow, thenHoldForDuration: 0.2); pause(0.8)
+        }
+        guard key.exists else { log("KEY \(tag): no Key field"); return }
+        log("KEY \(tag): the tap is next, Key is at \(key.frame), over it starts \(top())")
+        key.tap(); pause(1.5)
+        let on = { (field: XCUIElement) in (field.value(forKey: "hasKeyboardFocus") as? Bool) == true }
+        log("KEY \(tag): after the tap Key \(on(key) ? "has" : "DOESN'T HAVE") the keyboard, Address \(on(app.textFields["Address"].firstMatch) ? "has" : "hasn't")")
+        capture(app, "key-tapped-\(tag)"); places(app, "key-tapped-\(tag)")
+    }
+
     /// Editing the URL and the key while Ammy sends, so that Stop and Restart are both there, and Start after Stop.
     @MainActor
     func testEditing() {
@@ -103,6 +122,8 @@ final class AmmyTests: SidesCase {
             guard reachField(url, in: app, "the Address field") else { continue }
             edit(url, in: app); capture(app, "url-\(tag)"); places(app, "url-\(tag)")
             url.typeText("x"); pause(1); capture(app, "url-typed-\(tag)"); places(app, "url-typed-\(tag)")
+            tapKey(app, tag)
+            toTop(app); if reachField(url, in: app, "the Address field again") { url.tap(); pause(1.5) }
             url.typeText("\n"); pause(1.5); capture(app, "key-\(tag)"); places(app, "key-\(tag)")
             let key = app.secureTextFields["Key"].firstMatch
             if key.exists { key.typeText("\n"); pause(1.5) }

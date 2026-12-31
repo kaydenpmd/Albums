@@ -116,6 +116,78 @@ final class NuzzleTests: SidesCase {
         log("TURNS END \(what)")
     }
 
+    private static let tenTurns: [UIDeviceOrientation] = [.landscapeLeft, .portrait, .landscapeRight, .portrait, .landscapeLeft, .landscapeRight, .landscapeLeft, .portrait, .landscapeRight, .portrait]
+
+    /// Stop after `way`, and then a finger on the place where the thumb was before it. The lab build's log says where iOS draws the thumb and what each touch sends.
+    @MainActor
+    private func stale(_ name: String, _ touch: String, _ arguments: [String] = [], way: (XCUIApplication) -> Void) {
+        let app = launch(["-demo"] + arguments)
+        guard let label = Self.first.first(where: { app.sliders[$0].firstMatch.exists }) else { log("no slider"); return }
+        let slider = app.sliders[label].firstMatch
+        slideFirst(app, to: 0.6); pause(1)
+        way(app)
+        log("STALE \(name) \(touch): Stop is next")
+        app.buttons["Stop"].firstMatch.tap(); pause(1.6)
+        if touch == "tap" { capture(app, "stale-\(name)") }
+        log("STALE \(name) \(touch): the finger is next, \(label) is at \(slider.value ?? "?") in \(slider.frame), Stop at \(app.buttons["Stop"].firstMatch.frame)")
+        let at = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.59, dy: 0.5))
+        switch touch {
+        case "tap": at.tap()
+        case "hold": at.press(forDuration: 1.2)
+        default: at.press(forDuration: 0.3, thenDragTo: at.withOffset(CGVector(dx: 16, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.5)
+        }
+        log("STALE \(name) \(touch): the finger is up, \(label) is at \(slider.value ?? "?")"); pause(1.2)
+        if touch == "drag" { shot("touched-\(name)") }
+        log("STALE \(name) \(touch): END, \(label) is at \(slider.value ?? "?")")
+        hold(.portrait)
+        app.terminate()
+    }
+
+    /// What a person may do upright between a level and Stop, in the release.
+    @MainActor
+    func testStaleUpright() {
+        for touch in ["tap", "hold", "drag"] {
+            stale("still", touch) { _ in }
+            stale("speed", touch, ["-demo-toy", "keon"]) { _ in }
+            stale("twice", touch) { app in app.buttons["Stop"].firstMatch.tap(); pause(1); slideFirst(app, to: 0.6); pause(1) }
+            stale("flick", touch) { app in
+                let slider = app.sliders[Self.first.first { app.sliders[$0].firstMatch.exists } ?? ""].firstMatch
+                let from = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.59, dy: 0.5))
+                from.press(forDuration: 0.05, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)), withVelocity: .fast, thenHoldForDuration: 0); pause(1)
+                slider.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).press(forDuration: 0.05, thenDragTo: from, withVelocity: .fast, thenHoldForDuration: 0); pause(1)
+            }
+            stale("scrolled", touch) { app in scroll(app, by: 0.5, times: 3); toTop(app) }
+            stale("pattern", touch) { app in tap(["Pulse"], in: app); pause(4) }
+            stale("log", touch) { app in
+                let row = app.buttons["Log"].firstMatch
+                if reach(row, in: app, "Log") { row.tap(); pause(2); back(app) }
+                toTop(app)
+            }
+            stale("home", touch) { app in XCUIDevice.shared.press(.home); pause(2.5); app.activate(); pause(2) }
+            stale("theme", touch) { _ in XCUIDevice.shared.appearance = .light; pause(1.5); XCUIDevice.shared.appearance = .dark; pause(1.5) }
+            stale("turned", touch) { _ in for to in Self.tenTurns { XCUIDevice.shared.orientation = to; pause(1) } }
+        }
+    }
+
+    /// Stop after turns, with each of the lab build's ways to keep the thumb at its level.
+    @MainActor
+    func testStale() {
+        let ways: [String: [UIDeviceOrientation]] = ["left": [.landscapeLeft], "back": [.landscapeLeft, .portrait], "five": Array(Self.tenTurns.prefix(5)), "ten": Self.tenTurns]
+        func go(_ fix: String, _ name: String, _ touch: String, _ arguments: [String] = []) {
+            stale("\(fix)-\(name)", touch, ["-labFix", fix] + arguments) { app in
+                for to in ways[name.replacingOccurrences(of: "speed", with: "ten")] ?? [] { XCUIDevice.shared.orientation = to; pause(1.6) }
+                if let label = Self.first.first(where: { app.sliders[$0].firstMatch.exists }) { reachSlider(app.sliders[label].firstMatch, in: app) }
+            }
+        }
+        for touch in ["tap", "hold", "drag"] {
+            for name in ["ten", "five", "back", "left"] { go("none", name, touch) }
+            go("none", "speed", touch, ["-demo-toy", "keon"])
+        }
+        for touch in ["tap", "drag"] {
+            for fix in ["id", "redraw", "fresh", "animate"] { for name in ["ten", "left"] { go(fix, name, touch) } }
+        }
+    }
+
     /// A steady level, a pattern and strokes, each through ten turns, and then Stop with the phone on its side.
     @MainActor
     func testRunning() {
@@ -143,23 +215,36 @@ final class NuzzleTests: SidesCase {
         app.terminate()
     }
 
-    /// A finger that holds the slider while the phone turns: from upright to each side, from a side to upright, and from one side to the other. In the last case the finger rests on the thumb and moves only after the turn. The level may not change, and a new touch has to move the slider again.
+    /// Scrolls until the whole slider is between the top of the screen and the buttons.
+    @MainActor
+    private func reachSlider(_ slider: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<10 {
+            let bar = ["Stop", "Turn Off"].map { app.buttons[$0].firstMatch }.filter(\.exists).map(\.frame.minY).min() ?? .infinity
+            if slider.exists, slider.frame.minY > 40, slider.frame.maxY < bar - 6 { log("HELD the slider is clear at \(slider.frame)"); return }
+            scroll(app, by: slider.exists && slider.frame.minY <= 40 ? -0.1 : 0.1)
+        }
+        log("HELD the slider isn't clear of the buttons")
+    }
+
+    /// A finger that holds the slider while the phone turns: from upright to each side, from a side to upright, and from one side to the other. In the last two cases the finger rests on the thumb and moves only after the turn. The level may not change, and a new touch has to move the slider again.
     @MainActor
     func testHeldTurn() {
-        for (name, start, to) in [("left", UIDeviceOrientation.portrait, UIDeviceOrientation.landscapeLeft), ("right", .portrait, .landscapeRight), ("upright", .landscapeLeft, .portrait), ("across", .landscapeLeft, .landscapeRight), ("resting", .portrait, .landscapeLeft)] {
+        for (name, start, to) in [("left", UIDeviceOrientation.portrait, UIDeviceOrientation.landscapeLeft), ("right", .portrait, .landscapeRight), ("upright", .landscapeLeft, .portrait), ("across", .landscapeLeft, .landscapeRight), ("resting", .portrait, .landscapeLeft), ("resting-turned", .landscapeLeft, .portrait)] {
             let app = launch(["-demo"])
-            hold(start); if start != .portrait { scroll(app, by: 0.22) }
+            let resting = name.hasPrefix("resting")
+            hold(start)
             guard let label = Self.first.first(where: { app.sliders[$0].firstMatch.exists }) else { log("no slider"); return }
             let slider = app.sliders[label].firstMatch
+            reachSlider(slider, in: app)
             let from = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5)), there = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            if name == "resting" { slideFirst(app, to: 0.5) }
+            if resting { slideFirst(app, to: 0.5) }
             let device: NSObject = XCUIDevice.shared
             let turning = Timer(timeInterval: 3, repeats: false) { [self] _ in
                 log("HELD TURN to \(name)"); device.setValue(to.rawValue, forKey: "orientation"); log("HELD TURN done")
             }
             RunLoop.main.add(turning, forMode: .common)
             log("HELD the finger goes down")
-            if name == "resting" {
+            if resting {
                 there.press(forDuration: 6, thenDragTo: there.withOffset(CGVector(dx: 6, dy: 0)), withVelocity: .slow, thenHoldForDuration: 1)
             } else {
                 from.press(forDuration: 0.1, thenDragTo: there, withVelocity: .default, thenHoldForDuration: 7)
