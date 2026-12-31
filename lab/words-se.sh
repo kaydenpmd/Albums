@@ -7,7 +7,7 @@ APP=Ammy; unpack Ammy-oneline
 device se 'iPhone SE \(3rd generation\)'; settings dark large; trust
 export SIDE=all
 new() { install Ammy-oneline; music; }
-receiver() { curl -s --max-time 5 --cacert certs/ca.pem "https://$TEST_RUNNER_LAB_HOST/health" > /dev/null || . lab/ammy-receiver.sh; }
+receiver() { curl -s --max-time 5 --cacert certs/ca.pem "https://$TEST_RUNNER_LAB_HOST/health" > /dev/null || serve; }
 words() { # SUFFIX: every word, with the receiver stopped when the test asks for it
   local HAD; HAD=$(grep -c "WORDS stop the receiver" "$OUT/log.txt"); receiver; new
   ( for I in $(seq 1 900); do [ "$(grep -c "WORDS stop the receiver" "$OUT/log.txt")" -gt "$HAD" ] && { sudo pkill -f lab/receiver/receiver.py; echo "the receiver is stopped"; break; }; sleep 1; done ) &
@@ -29,3 +29,4 @@ settings dark $XL; words -boldlargest
 new; LIMIT=900 run -boldlargest AmmyTests/testPopupRoom; keep boldroom
 limit 60 xcrun simctl shutdown "$UDID"
 cat "$OUT/log.txt"
+# with the same certificate after a restart
