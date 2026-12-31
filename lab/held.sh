@@ -6,7 +6,7 @@ APP=Nuzzle; unpack Nuzzle-side-lab
 for ONE in 'se|iPhone SE \(3rd generation\)' 'promax|iPhone \d+ Pro Max'; do
   device "${ONE%%|*}" "${ONE#*|}"; settings dark large
   export SIDE=all; install Nuzzle-side-lab; LIMIT=900 run -held NuzzleTests/testHeldTurn; keep held
-  install Nuzzle-side-lab; LIMIT=700 run -top NuzzleTests/testTopOfPage; keep top
+  install Nuzzle-side-lab; LIMIT=700 run -top NuzzleTests/testScrollOnSide NuzzleTests/testTopOfPage; keep top
   export SIDE=portrait; install Nuzzle-side-lab; LIMIT=700 run -rest NuzzleTests/testHeld; keep rest
   install Nuzzle-side-lab; LIMIT=1700 run -side NuzzleTests/testLift NuzzleTests/testDrags; keep side
   limit 60 xcrun simctl shutdown "$UDID"

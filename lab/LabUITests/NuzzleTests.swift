@@ -326,8 +326,8 @@ final class NuzzleTests: SidesCase {
     /// The page at its top, where an SE's side has Vibration right over the buttons. A finger on the thumb has to move it there without a scroll. The bar has iOS's own 16 pt over its buttons first, and then less.
     @MainActor
     func testTopOfPage() {
-        for top in ["16", "8", "0"] {
-            let app = launch(["-demo", "-labBarTop", top])
+        for top in ["own", "16"] {
+            let app = launch(["-demo"] + (top == "own" ? [] : ["-labBarTop", top]))
             for (tag, to) in each {
                 hold(to); toTop(app)
                 let slider = app.sliders["Vibration"].firstMatch, stop = app.buttons["Stop"].firstMatch
@@ -344,6 +344,30 @@ final class NuzzleTests: SidesCase {
             }
             hold(.portrait); app.terminate()
         }
+    }
+
+    /// Whether the page scrolls on a side, by how the phone was held when the app started and by where the finger goes down: near the edge, in the middle, and beside the buttons.
+    @MainActor
+    func testScrollOnSide() {
+        for (began, start) in [("upright", UIDeviceOrientation.portrait), ("sideways", .landscapeRight)] {
+            for (tag, to) in [("left", UIDeviceOrientation.landscapeLeft), ("right", .landscapeRight)] {
+                hold(start)
+                let app = launch(["-demo"])
+                hold(to); pause(1)
+                let window = app.windows.firstMatch, size = window.frame.size, title = app.staticTexts["Intensity"].firstMatch
+                let beside = app.buttons["Stop"].firstMatch.frame.midY
+                func at(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)) }
+                for (place, x, y) in [("near the edge", 20, size.height * 0.6), ("in the middle", size.width / 2, 150), ("left of Stop", 90, beside), ("right of Turn Off", size.width - 90, beside), ("near the edge again", 20, size.height * 0.6)] as [(String, CGFloat, CGFloat)] {
+                    let was = title.frame.minY
+                    at(x, y).press(forDuration: 0.05, thenDragTo: at(x, y - 100), withVelocity: .default, thenHoldForDuration: 0.2); pause(1)
+                    let now = title.frame.minY
+                    log("SCROLL began \(began), \(tag), \(place) at \(Int(x)) \(Int(y)): the page moved by \(Int(was - now))")
+                    at(size.width / 2, 90).press(forDuration: 0.05, thenDragTo: at(size.width / 2, 260), withVelocity: .default, thenHoldForDuration: 0.1); pause(1)
+                }
+                app.terminate()
+            }
+        }
+        hold(.portrait)
     }
 
     /// A finger that holds the slider while the phone turns: from upright to each side, from a side to upright, and from one side to the other. In the last two cases the finger rests on the thumb and moves only after the turn. The level may not change, and a new touch has to move the slider again.
