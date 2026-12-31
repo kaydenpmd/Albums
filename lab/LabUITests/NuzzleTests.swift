@@ -23,7 +23,17 @@ final class NuzzleTests: SidesCase {
         _ = app.buttons["Don’t Share"].firstMatch.waitForExistence(timeout: 20)
         pause(2.5)
         around(app, "page")
-        if ways.count > 1 { hold(.landscapeLeft); scroll(app, by: 0.6); capture(app, "page-left-scrolled"); hold(.portrait) }
+        if ways.count > 1 {
+            hold(.landscapeLeft); scroll(app, by: 0.6); capture(app, "page-left-scrolled")
+            // From the text itself. Before iOS 26 the drag above starts on the buttons' bar, which doesn't scroll the page.
+            for (tag, to) in [("left", UIDeviceOrientation.landscapeLeft), ("right", .landscapeRight)] {
+                hold(to)
+                let window = app.windows.firstMatch
+                window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)), withVelocity: .default, thenHoldForDuration: 0.2); pause(1.2)
+                capture(app, "page-\(tag)-text-dragged"); places(app, "page-\(tag)-text-dragged")
+            }
+            hold(.portrait)
+        }
         app.terminate()
     }
 

@@ -1,1 +1,1 @@
-nuzzle-18.sh
+nuzzle-18-promax.sh

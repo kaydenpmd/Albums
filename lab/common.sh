@@ -15,9 +15,10 @@ unpack() { # NAME... from lab/apps
 device() { # TAG "DEVICE NAME PATTERN": makes and starts the simulator
   TAG=$1; OUT="$PWD/out/$TAG"; mkdir -p "$OUT"
   local TYPE
-  TYPE=$(xcrun simctl list devicetypes -j | PATTERN="$2" python3 -c '
+  # Only a type that this iOS runs on. An iPhone 17 Pro Max can't have iOS 18.6.
+  TYPE=$(xcrun simctl list runtimes -j | PATTERN="$2" RUNTIME="$RUNTIME" python3 -c '
 import json, os, re, sys
-ts = [t for t in json.load(sys.stdin)["devicetypes"] if re.fullmatch(os.environ["PATTERN"], t["name"])]
+ts = [t for r in json.load(sys.stdin)["runtimes"] if r["identifier"] == os.environ["RUNTIME"] for t in r["supportedDeviceTypes"] if re.fullmatch(os.environ["PATTERN"], t["name"])]
 ts.sort(key=lambda t: [int(n) for n in re.findall(r"\d+", t["name"])], reverse=True)
 print(ts[0]["identifier"])')
   UDID=$(xcrun simctl create "Look $TAG" "$TYPE" "$RUNTIME")
