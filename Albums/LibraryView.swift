@@ -107,7 +107,13 @@ struct LibraryView: View {
             .onGeometryChange(for: CGFloat.self) { min($0.size.width - 40, 312) } action: { room in
                 if room > 0 { columnRoom = room }
             }
-            .navigationTitle(selection == nil ? "Albums" : SelectingToolbar.title(choosing: chosen.count, isWide: isWide))
+            // No title but Select's, since Dec 30, 2026, when the owner had the
+            // app's name taken out of all three apps. Apple's Toolbars page
+            // says not to title a window with the app's name, and that the
+            // title area can stay empty. Inline, so that nothing stays empty
+            // between the buttons and the search field.
+            .navigationTitle(selection == nil ? "" : SelectingToolbar.title(choosing: chosen.count, isWide: isWide))
+            .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, placement: searchPlacement, prompt: "Find in Albums")
             .searchFocused($isSearchFocused)
             .focusedSceneValue(\.isAddingAlbum, isAddingAlbum || selection != nil || !isAnalyticsAnswered ? nil : $isAddingAlbum)
@@ -363,8 +369,8 @@ private struct PlaceKeeping: ViewModifier {
     }
 
     /// Nothing for a page less than half a screen from its top. iOS brings it
-    /// back to within 30 points by itself, and a scroll from here would close
-    /// the large title. The rows are about as tall as each other, so the album
+    /// back to within 30 points by itself, and a scroll from here would hide
+    /// the search field. The rows are about as tall as each other, so the album
     /// in the middle of the screen is as far along the library as the screen's
     /// middle is down the page.
     private func whatToKeep(of place: Place) -> Kept? {

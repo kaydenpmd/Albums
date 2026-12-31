@@ -337,3 +337,21 @@ The next film showed a drag with a number and no picture, after Albums had been 
 **Left.** A cover dropped onto a page in Safari isn't tested, because the test took hold of the window's bar. Drags on a sideways iPad aren't tested either, because the simulator loses them there. On an iPhone SE's side, the text of the App Analytics page goes under its buttons until it's scrolled. The card above an album's menu shows an empty cover for a moment after Albums has been in the background, as it did in 2026.12.29-dev. On a Pro Max, a page near its top comes back 30 points further down. CLAUDE.md lists what needs a real iPhone or iPad.
 
 **The release.** The owner said yes at about 12:46 PM on Dec 30, 2026, on the condition that one more drag test passes. It passed on its third run, 52830201588. All four drops arrived, two new albums came in without an alert, and the two that were already in the library each brought up theirs. The Everything session read the diff and released the branch as one commit, 980ab50, and 2026.12.30-dev was in Kayden's Source at 2:33 PM. The file there has the release's size and hash. Its Info.plist lists upright and both sides for an iPhone, and all four directions for an iPad. Nobody has tried it on a real iPhone or iPad yet.
+
+## Dec 30, 2026: no title
+
+On Dec 30, 2026, the owner had Ammy's name taken off its main screen. Apple's Toolbars page says "Don’t title windows with your app name", and that the title area can stay empty where a title isn't needed. Asked about Nuzzle, the owner answered: "take it out. same for albums right now". Apple's own apps, such as Settings, have their names as titles, and the owner knows it: "just wanted it known lol. but i'd rather follow their guidelines than their patterns i guess".
+
+**What changed.** The library's title was "Albums", large. Now it's empty and inline, so the covers start right under the search field, which is right under the bar's buttons. While someone selects albums, the title still says "Select Items" or counts them. The share sheet's title stays "Albums", because it says which app the album goes to.
+
+**App Analytics.** The page has no bar, so on iOS 26 its text ran sharp under the clock, and in an iPad's window the window's buttons could cover its top. Ammy's main screen had both faults once its title was gone, and `UntitledPageTop.swift` fixed them there. Albums has the same file now. In an iPad's window it also blurs what passes behind the window's buttons, on iPadOS 27 in a strip with a line under it, as in Settings. Ammy's HISTORY.md, Dec 30, 2026, has the measurements.
+
+**Seen in simulators**, on branches of kaydenpmd/Ammy that never go to main. The library, Select's title and the App Analytics page were right on an iPhone SE (3rd generation), an iPhone 17 Pro and an iPad Pro 11-inch with iOS 26.5, an iPhone 18 Pro with iOS 27.2 (run 52854094743), an SE with iOS 27.2 (run 52865060586) and an iPad Pro 11-inch with iPadOS 27.2 (run 52870111115). In a small window on the iPad with iPadOS 26.5 and 27.2, the page's buttons are in reach or a scroll away, at the regular text size and at Accessibility L (run 52874221139). An earlier test had seemed to show that the page doesn't scroll there, but its swipes began beside the window.
+
+## Dec 30, 2026: the icon in layers
+
+Ammy's, Albums' and Nuzzle's icons are made of layers now, as Apple prefers. The owner said yes to that on Dec 29, 2026, and wanted to see each one first. They saw them beside the old ones on Dec 30, 2026, and wrote the next day: "ship new icons too". Ammy's HISTORY.md, the same date, has the reasons and the runs.
+
+`Albums/AppIcon.icon` is an Icon Composer document with one SVG for each tile, and the bookmark is cut out of the first one. The drawing is the same. The asset catalog is gone, because the icon was all it had. All four tiles are in one group. In Default and Dark, iOS gives each tile a light edge and a small shadow. On iOS 27.2 the plate was milky in Clear and Tinted. It's clear glass now, and the tiles have sharp edges.
+
+`public/albums-icon.png` on the site didn't change. The script draws the same picture within a quarter of a pixel at the bookmark's edge.
