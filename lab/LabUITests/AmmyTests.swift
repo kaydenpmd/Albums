@@ -103,7 +103,7 @@ final class AmmyTests: SidesCase {
     @MainActor
     private func tapKey(_ app: XCUIApplication, _ tag: String) {
         let key = app.secureTextFields["Key"].firstMatch
-        func top() -> CGFloat { min(app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame.minY : .infinity, ["Stop", "Restart"].map { app.buttons[$0].firstMatch }.filter(\.isHittable).map(\.frame.minY).min() ?? .infinity) }
+        func top() -> CGFloat { min(keyboardTop(app), ["Stop", "Restart"].map { app.buttons[$0].firstMatch }.filter(\.isHittable).map(\.frame.minY).min() ?? .infinity) }
         let window = app.windows.firstMatch
         log("KEY \(tag): Key is at \(key.exists ? "\(key.frame)" : "nowhere"), the keyboard or the buttons start at \(top())")
         for _ in 0..<4 where !key.exists || key.frame.maxY > top() - 2 {
@@ -501,6 +501,60 @@ final class AmmyTests: SidesCase {
             }
             app.terminate()
         }
+    }
+
+    /// The tap on Status that opened nothing at the page's end, on the largest iPhone with iOS 27.2 at the largest text size. A short drag with a stop at its end can hold the Version row long enough for its Copy menu, and a tap then only closes the menu.
+    @MainActor
+    func testHighTap() {
+        let app = sending(), window = app.windows.firstMatch, height = window.frame.height
+        let text = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Connected to'")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Status'")).firstMatch
+        let copy = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Copy'")).firstMatch
+        func drag(from: CGFloat, by: CGFloat) {
+            func at(_ y: CGFloat) -> XCUICoordinate { window.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: y / height)) }
+            at(from).press(forDuration: 0.05, thenDragTo: at(from - by), withVelocity: .slow, thenHoldForDuration: 0.4); pause(0.8)
+        }
+        for (name, short) in [("long", 0), ("short", 1), ("long-again", 0), ("short-again", 1)] {
+            toTop(app)
+            let from = app.buttons["Stop"].firstMatch.frame.minY - 60
+            for _ in 1...2 { drag(from: from, by: 400) }
+            for _ in 0..<short { drag(from: from, by: 10) }
+            let menu = copy.exists
+            capture(app, "high-\(name)-before")
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5)).tap(); pause(1.5)
+            log("HIGH \(name): the Copy menu was \(menu ? "OPEN" : "closed") before the tap, the popup is \(text.exists ? "there" : "NOT THERE"), the row at \(row.frame.integral)")
+            capture(app, "high-\(name)-after")
+            if text.exists { dismissQuestion(app) }
+        }
+        app.terminate()
+    }
+
+    /// On a side with the keyboard up for Key: where both fields are after each drag, at once and a second and a half later. In testEditing the page seemed to go back to Key by itself, on the largest iPhone with iOS 27.2.
+    @MainActor
+    func testSideDrags() {
+        let app = sending(), window = app.windows.firstMatch
+        let address = app.textFields["Address"].firstMatch, key = app.secureTextFields["Key"].firstMatch
+        func y(_ field: XCUIElement) -> String { field.exists ? String(format: "%.0f", field.frame.minY) : "gone" }
+        for (tag, to) in each where tag != "upright" {
+            hold(to); toTop(app)
+            guard reachField(address, in: app, "the Address field") else { continue }
+            edit(address, in: app); tapKey(app, "\(tag)-drags")
+            log("DRAG \(tag) start: Address \(y(address)), Key \(y(key)), the keyboard from \(keyboardTop(app))")
+            let size = window.frame.size, limit = keyboardTop(app) - 12
+            func at(_ y: CGFloat) -> XCUICoordinate { window.coordinate(withNormalizedOffset: CGVector(dx: 88 / size.width, dy: y / size.height)) }
+            for (step, by) in ([50, 50, 50, 50, -50, -50, 50, 100, -30, 30] as [CGFloat]).enumerated() {
+                let from: CGFloat = by > 0 ? 35 : limit
+                at(from).press(forDuration: 0.03, thenDragTo: at(from + by), withVelocity: .default, thenHoldForDuration: 0.1)
+                let now = "Address \(y(address)), Key \(y(key))"
+                pause(1.5)
+                log("DRAG \(tag) \(step + 1) by \(Int(by)): \(now), later Address \(y(address)), Key \(y(key)), the keyboard from \(keyboardTop(app))")
+            }
+            capture(app, "side-drags-\(tag)")
+            let done = app.keyboards.buttons["done"].firstMatch
+            if done.exists { done.tap(); pause(1.5) }
+        }
+        hold(.portrait)
+        app.terminate()
     }
 
     /// The popup behind Status, each way the phone is held, and what a turn does to one that's open.
