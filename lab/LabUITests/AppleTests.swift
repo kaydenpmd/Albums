@@ -141,4 +141,26 @@ final class AppleTests: LabCase {
         turn(.portrait)
         app.terminate()
     }
+
+    /// How iOS's own rows with a symbol look at the text size that's set: the first page of Settings, General, and the first page of Files.
+    @MainActor
+    func testRows() {
+        let settings = open("com.apple.Preferences")
+        pause(3); capture(settings, "rows-settings-1")
+        for part in 2...5 { settings.swipeUp(velocity: .slow); pause(1.5); capture(settings, "rows-settings-\(part)") }
+        for _ in 1...6 { settings.swipeDown() }
+        let general = settings.descendants(matching: .any).matching(NSPredicate(format: "label == 'General'")).firstMatch
+        var swipes = 0
+        while !(general.exists && general.isHittable) && swipes < 6 { settings.swipeUp(velocity: .slow); swipes += 1 }
+        if general.exists, general.isHittable {
+            general.tap(); pause(3); capture(settings, "rows-general-1")
+            for part in 2...3 { settings.swipeUp(velocity: .slow); pause(1.5); capture(settings, "rows-general-\(part)") }
+        } else { log("no General row") }
+        settings.terminate()
+        let files = open("com.apple.DocumentsApp")
+        pause(6); capture(files, "rows-files-1")
+        let browse = files.buttons["Browse"].firstMatch
+        if browse.exists { browse.tap(); pause(2); capture(files, "rows-files-2") }
+        files.terminate()
+    }
 }
