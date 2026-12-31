@@ -358,26 +358,49 @@ final class AmmyTests: SidesCase {
             log("ROOM \(name): \(text.exists ? (whole ? "whole" : "CUT OFF") : "NONE"), the bubble is at \(bubble.exists ? "\(bubble.frame.integral)" : "nowhere"), its text at \(text.exists ? "\(text.frame.integral)" : "nowhere"), the row at \(row.exists ? "\(row.frame.integral)" : "nowhere"), the window is \(window.size)")
             capture(app, "room-\(name)")
         }
-        /// Scrolls until the row ends above the buttons and starts no lower than `top`.
-        func bring(to top: CGFloat) {
-            for _ in 0..<12 {
-                let bar = app.buttons["Stop"].firstMatch.frame.minY
-                if row.exists, row.frame.maxY < bar - 2, row.frame.minY <= top { return }
-                scroll(app, by: 0.09)
+        /// Drags the page slowly, from above the buttons and with a stop at the end, until the row is right above them or, for "high", at the page's top.
+        func bring(_ place: String) {
+            for _ in 0..<8 {
+                let window = app.windows.firstMatch, height = window.frame.height, bar = app.buttons["Stop"].firstMatch.frame.minY
+                guard row.exists else { log("ROOM the row isn't in the page"); return }
+                let frame = row.frame, top: CGFloat = window.frame.width > height ? 8 : height > 700 ? 70 : 30
+                let up = place == "high" ? frame.minY - top : frame.maxY - (bar - 6)
+                if abs(up) < 6 || (place == "low" && up < 0) { return }
+                let from = up > 0 ? bar - 14 : top + 30, to = min(max(from - up, top + 6), bar - 8)
+                func at(_ y: CGFloat) -> XCUICoordinate { window.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: y / height)) }
+                at(from).press(forDuration: 0.05, thenDragTo: at(to), withVelocity: .slow, thenHoldForDuration: 0.4)
+                pause(0.8)
             }
         }
-        func open() { row.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5)).tap(); pause(1.5) }
+        /// Taps the row where it isn't behind the buttons.
+        @discardableResult
+        func open() -> Bool {
+            guard row.exists else { log("ROOM no row to tap"); return false }
+            let frame = row.frame, end = min(frame.maxY, app.buttons["Stop"].firstMatch.frame.minY - 4), start = max(frame.minY, 4)
+            guard end - start > 24 else { log("ROOM the row is behind the buttons, at \(frame.integral)"); return false }
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: ((start + end) / 2 - frame.minY) / frame.height)).tap(); pause(1.5)
+            return true
+        }
         for (tag, to) in each {
-            for (place, top) in [("low", CGFloat.infinity), ("high", 30)] {
-                hold(to); toTop(app); bring(to: top)
-                open(); say("\(place)-\(tag)")
+            for place in ["rest", "low", "high"] {
+                hold(to); toTop(app)
+                if place != "rest" { bring(place) }
+                guard open() else { continue }
+                say("\(place)-\(tag)")
                 if text.exists { dismissQuestion(app) }
                 if text.exists { log("ROOM \(place)-\(tag): STILL OPEN") }
             }
         }
-        hold(.portrait); toTop(app); bring(to: .infinity)
+        hold(.portrait); toTop(app); bring("low")
         open(); say("turn-0-upright")
         for (tag, to) in [("1-left", UIDeviceOrientation.landscapeLeft), ("2-right", .landscapeRight), ("3-upright", .portrait)] { hold(to); say("turn-\(tag)") }
+        if text.exists { dismissQuestion(app) }
+        log("ROOM after the turns: \(text.exists ? "STILL OPEN" : "closed")")
+        // Opened on a side, and turned upright from there.
+        hold(.landscapeLeft); toTop(app); bring("low")
+        open(); say("side-0-left")
+        for (tag, to) in [("1-upright", UIDeviceOrientation.portrait), ("2-left", .landscapeLeft)] { hold(to); say("side-\(tag)") }
+        hold(.portrait)
         app.terminate()
     }
 
