@@ -423,6 +423,17 @@ final class NuzzleTests: SidesCase {
         }
     }
 
+    /// The first row in each state without a toy, which only the lab's build can show in a simulator (`-labLink`).
+    @MainActor
+    func testLooking() {
+        for state in ["searching", "connecting", "bluetoothOff", "notAllowed"] {
+            let app = launch(["-labLink", state])
+            for (tag, to) in each { hold(to); capture(app, "row-\(state)-\(tag)") }
+            hold(.portrait)
+            app.terminate()
+        }
+    }
+
     /// The largest text size, where Stop and Turn Off are one above the other.
     @MainActor
     func testLarge() {
