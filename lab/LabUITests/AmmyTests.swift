@@ -18,8 +18,8 @@ final class AmmyTests: SidesCase {
 
     /// Ammy sending the demo's song to the receiver on this Mac.
     @MainActor
-    private func sending() -> XCUIApplication {
-        let app = launch(["-relay_endpoint", endpoint] + song)
+    private func sending(_ extra: [String] = []) -> XCUIApplication {
+        let app = launch(["-relay_endpoint", endpoint] + song + extra)
         let connected = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH ', Connected' OR (label == 'Status' AND value == 'Connected')")).firstMatch
         // A new simulator's first connection can take longer than Ammy waits for one.
         for attempt in 1...4 {
@@ -474,6 +474,33 @@ final class AmmyTests: SidesCase {
         }
         log("TAPS \(before)\(isAtCenter ? " at the center" : ""): \(lost) of \(taps) lost")
         app.terminate()
+    }
+
+    /// What VoiceOver and XCUITest find where Ammy's buttons are, for each way of giving the buttons to VoiceOver that LAB_BARS names. Ammy logs what's found down two lines of the window (`LabHitTest.swift` in the lab's Ammy). Each way is tried at rest and after a short drag, which puts another row behind the button.
+    @MainActor
+    func testHitPoints() {
+        for bar in (environment["LAB_BARS"] ?? "0").split(separator: ",").map(String.init) {
+            let app = sending(["-labHitTest", "YES", "-labBar", bar])
+            let stop = app.buttons["Stop"].firstMatch, start = app.buttons["Start"].firstMatch, window = app.windows.firstMatch
+            func center(_ button: XCUIElement) { button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+            for place in ["rest", "dragged"] {
+                if place == "dragged" {
+                    window.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.45)).press(forDuration: 0, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.33)), withVelocity: .slow, thenHoldForDuration: 0.5)
+                }
+                // Ammy's probe looks every two seconds.
+                pause(5)
+                for way in ["picked", "center"] {
+                    guard stop.waitForExistence(timeout: 10) else { log("BAR \(bar) \(place): no Stop"); break }
+                    log("BAR \(bar) \(place) \(way): Stop is at \(stop.frame), hittable: \(stop.isHittable)")
+                    if way == "picked" { stop.tap() } else { center(stop) }
+                    let came = start.waitForExistence(timeout: 6)
+                    log("BAR \(bar) \(place) \(way): \(came ? "came" : "LOST")")
+                    if way == "picked" { capture(app, "bar-\(bar)-\(place)") }
+                    if came { pause(4); center(start); _ = stop.waitForExistence(timeout: 10); pause(4) }
+                }
+            }
+            app.terminate()
+        }
     }
 
     /// The popup behind Status, each way the phone is held, and what a turn does to one that's open.
