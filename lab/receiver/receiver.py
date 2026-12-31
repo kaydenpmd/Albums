@@ -35,6 +35,9 @@ class Receiver(http.server.BaseHTTPRequestHandler):
         body = text.encode()
         self.send_response(status)
         self.send_header("Content-Length", str(len(body)))
+        # What Issun says about itself since 2026.12.30.1-dev.
+        self.send_header("X-Ammy-Relay", "issun 2026.12.30.1-dev (4ca5981)")
+        self.send_header("X-Relay-Device-Name", "GamingPC")
         if body:
             self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.end_headers()

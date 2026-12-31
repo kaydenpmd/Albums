@@ -20,7 +20,7 @@ final class AmmyTests: SidesCase {
     @MainActor
     private func sending() -> XCUIApplication {
         let app = launch(["-relay_endpoint", endpoint] + song)
-        let connected = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH ', Connected'")).firstMatch
+        let connected = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH ', Connected' OR (label == 'Status' AND value == 'Connected')")).firstMatch
         // A new simulator's first connection can take longer than Ammy waits for one.
         for attempt in 1...4 {
             let deadline = Date().addingTimeInterval(45)
@@ -343,6 +343,37 @@ final class AmmyTests: SidesCase {
             field.typeText("\n"); pause(1.5)
             if !onKey, key.exists { say(key, "\(name) on Key after Return"); capture(app, "again-return-\(round)"); key.typeText("\n"); pause(1.5) }
         }
+        app.terminate()
+    }
+
+    /// The popup behind Status, each way the phone is held, and what a turn does to one that's open.
+    @MainActor
+    func testPopup() {
+        let app = sending()
+        let text = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Connected to'")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Status'")).firstMatch
+        func say(_ name: String) {
+            let bubble = app.popovers.firstMatch
+            log("POPUP \(name): \(text.exists ? "'\(text.label)' at \(text.frame)" : "NONE"), the bubble is at \(bubble.exists ? "\(bubble.frame)" : "nowhere"), the row at \(row.exists ? "\(row.frame)" : "nowhere"), the window is \(app.windows.firstMatch.frame)")
+            capture(app, "popup-\(name)")
+        }
+        func open() { row.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5)).tap(); pause(1.5) }
+        for (tag, to) in each {
+            hold(to); toTop(app)
+            guard reach(row, in: app, "the Status row") else { continue }
+            capture(app, "popup-before-\(tag)")
+            open(); say("open-\(tag)")
+            if text.exists { dismissQuestion(app) }
+            log("POPUP \(tag): \(text.exists ? "STILL OPEN" : "closed")")
+        }
+        hold(.portrait); toTop(app)
+        guard reach(row, in: app, "the Status row") else { return }
+        open(); say("turn-0-upright")
+        for (tag, to) in [("1-left", UIDeviceOrientation.landscapeLeft), ("2-right", .landscapeRight), ("3-upright", .portrait)] { hold(to); say("turn-\(tag)") }
+        if text.exists { dismissQuestion(app) }
+        log("POPUP after the turns: \(text.exists ? "STILL OPEN" : "closed")")
+        toTop(app)
+        if reach(row, in: app, "the Status row") { open(); say("again") }
         app.terminate()
     }
 

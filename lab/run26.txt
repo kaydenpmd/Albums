@@ -1,3 +1,2 @@
-sides-nuzzle.sh
-nuzzle-rest.sh
-sides-ammy.sh
+next-se.sh
+next-promax.sh
