@@ -147,6 +147,51 @@ final class AmmyTests: SidesCase {
         app.terminate()
     }
 
+    /// A tap on Key while Address is edited, before and after a letter is typed, on both sides and upright. Each finger goes to a place on the screen, so XCUITest doesn't scroll to a field by itself.
+    @MainActor
+    func testKeyTaps() {
+        for (tag, to) in [("left", UIDeviceOrientation.landscapeLeft), ("right", .landscapeRight), ("upright", .portrait)] {
+            for typed in [false, true] {
+                let name = "\(tag)-\(typed ? "typed" : "untyped")", app = sending()
+                hold(to); pause(1)
+                let window = app.windows.firstMatch, size = window.frame.size
+                let address = app.textFields["Address"].firstMatch, key = app.secureTextFields["Key"].firstMatch
+                func at(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)) }
+                // In the row and beside its text, where a drag scrolls the page.
+                func drag(_ by: CGFloat) {
+                    let x = address.exists ? address.frame.minX - 5 : size.width * 0.12
+                    at(x, by < 0 ? 140 : 60).press(forDuration: 0.05, thenDragTo: at(x, (by < 0 ? 140 : 60) + by), withVelocity: .slow, thenHoldForDuration: 0.4); pause(0.8)
+                }
+                // Where what covers the page begins: the keyboard with its row for passwords, and upright the bar on it, 32 pt over its buttons.
+                func top() -> CGFloat {
+                    let board = [app.keyboards.firstMatch, app.buttons["Passwords"].firstMatch].filter(\.exists).map(\.frame.minY).min() ?? size.height
+                    let bar = to == .portrait ? (["Stop", "Restart"].map { app.buttons[$0].firstMatch }.filter(\.exists).map(\.frame.minY).min() ?? .infinity) - 32 : .infinity
+                    return min(board, bar)
+                }
+                func keyboardIsFor(_ field: XCUIElement) -> Bool { field.exists && (field.value(forKey: "hasKeyboardFocus") as? Bool) == true }
+                for _ in 0..<8 where !address.exists || address.frame.maxY > size.height * 0.62 || address.frame.minY < 24 { drag(address.exists && address.frame.minY < 24 ? 50 : -50) }
+                guard address.exists else { log("KEY \(name): no Address field"); app.terminate(); continue }
+                at(address.frame.midX, address.frame.midY).tap(); pause(1.8)
+                tap(["Continue"], in: app, wait: 0.5)
+                if typed { app.typeText("x"); pause(1) }
+                log("KEY \(name): Address \(keyboardIsFor(address) ? "has" : "DOESN'T HAVE") the keyboard at \(address.frame), Key is at \(key.exists ? "\(key.frame)" : "nowhere"), and the page is covered from \(top())")
+                capture(app, "address-\(name)")
+                var drags = 0
+                while drags < 8, !key.exists || key.frame.maxY > top() - 2 { drag(-40); drags += 1 }
+                guard key.exists else { log("KEY \(name): no Key field after \(drags) drags"); app.terminate(); continue }
+                log("KEY \(name): after \(drags) drags Key is at \(key.frame), the page is covered from \(top()), Address \(keyboardIsFor(address) ? "has" : "hasn't") the keyboard")
+                capture(app, "reached-\(name)")
+                at(key.frame.midX, key.frame.midY).tap(); pause(1.8)
+                let moved = keyboardIsFor(key)
+                log("KEY \(name): the tap on Key \(moved ? "WORKED" : "DIDN'T WORK"), Key is at \(key.exists ? "\(key.frame)" : "nowhere"), Address \(keyboardIsFor(address) ? "has" : "hasn't") the keyboard")
+                capture(app, "key-\(name)"); places(app, "key-\(name)")
+                if moved { app.typeText("k"); pause(0.8); log("KEY \(name): Key holds \("\(key.value ?? "nothing")".count) characters after one") }
+                app.terminate()
+            }
+        }
+        hold(.portrait)
+    }
+
     /// A receiver that isn't there: the row at the top, the alert, and History with entries.
     @MainActor
     func testFailure() {

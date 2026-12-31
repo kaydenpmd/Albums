@@ -346,6 +346,18 @@ final class NuzzleTests: SidesCase {
         }
     }
 
+    /// How far the last finger moved the page, by the lab build's own log, which says where the page is as a finger goes down and as it lifts.
+    private func pageMoved() -> String {
+        let apps = URL.documentsDirectory.deletingLastPathComponent().deletingLastPathComponent()
+        for app in (try? FileManager.default.contentsOfDirectory(at: apps, includingPropertiesForKeys: nil)) ?? [] {
+            guard let text = try? String(contentsOf: app.appending(path: "Documents/nuzzle.log"), encoding: .utf8) else { continue }
+            func last(_ what: String) -> Int? { text.split(separator: "\n").last { $0.contains("[lab] page \(what) at ") }?.components(separatedBy: " at ").dropFirst().first.flatMap { Int($0.prefix { $0.isNumber || $0 == "-" }) } }
+            guard let down = last("down"), let up = last("up") else { return "nowhere, by the log" }
+            return "\(up - down) from \(down)"
+        }
+        return "nowhere, because the log can't be read"
+    }
+
     /// Whether the page scrolls on a side, by how the phone was held when the app started and by where the finger goes down: near the edge, in the middle, and beside the buttons.
     @MainActor
     func testScrollOnSide() {
@@ -354,14 +366,12 @@ final class NuzzleTests: SidesCase {
                 hold(start)
                 let app = launch(["-demo"])
                 hold(to); pause(1)
-                let window = app.windows.firstMatch, size = window.frame.size, title = app.staticTexts["Intensity"].firstMatch
+                let window = app.windows.firstMatch, size = window.frame.size
                 let beside = app.buttons["Stop"].firstMatch.frame.midY
                 func at(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)) }
                 for (place, x, y) in [("near the edge", 20, size.height * 0.6), ("in the middle", size.width / 2, 150), ("left of Stop", 90, beside), ("right of Turn Off", size.width - 90, beside), ("near the edge again", 20, size.height * 0.6)] as [(String, CGFloat, CGFloat)] {
-                    let was = title.frame.minY
-                    at(x, y).press(forDuration: 0.05, thenDragTo: at(x, y - 100), withVelocity: .default, thenHoldForDuration: 0.2); pause(1)
-                    let now = title.frame.minY
-                    log("SCROLL began \(began), \(tag), \(place) at \(Int(x)) \(Int(y)): the page moved by \(Int(was - now))")
+                    at(x, y).press(forDuration: 0.05, thenDragTo: at(x, y - 100), withVelocity: .default, thenHoldForDuration: 0.2); pause(2)
+                    log("SCROLL began \(began), \(tag), \(place) at \(Int(x)) \(Int(y)): the page moved by \(pageMoved())")
                     at(size.width / 2, 90).press(forDuration: 0.05, thenDragTo: at(size.width / 2, 260), withVelocity: .default, thenHoldForDuration: 0.1); pause(1)
                 }
                 app.terminate()
