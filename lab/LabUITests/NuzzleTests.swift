@@ -159,7 +159,8 @@ final class NuzzleTests: SidesCase {
     @MainActor
     private func lifted(_ way: String, _ lift: String, _ number: Int) {
         let name = "\(way)-\(lift)-\(number)"
-        let app = launch(["-demo"] + (way == "gone" ? ["-labLose", "off"] : way == "lost" ? ["-labLose", "6"] : []))
+        let lab = ["gone": ["-labLose", "off"], "lost": ["-labLose", "6"], "stopped": ["-labStop", "3"]]
+        let app = launch(["-demo"] + (lab[way] ?? []))
         let slider = app.sliders["Vibration"].firstMatch
         guard slider.waitForExistence(timeout: 10) else { log("LIFT \(name): NO SLIDER"); return }
         let wide = slider.frame.width, half = slider.frame.height / 2
@@ -200,6 +201,13 @@ final class NuzzleTests: SidesCase {
         for (way, lift, times) in [("stop", "flick", 4), ("stop", "slide", 4), ("off", "flick", 3), ("off", "slide", 2), ("gone", "flick", 2), ("lost", "flick", 2), ("lost", "held", 2)] {
             for number in 1...times { lifted(way, lift, number) }
         }
+    }
+
+    /// A finger that stays down while the toy goes and comes back, and while its levels go to 0, as Stop pressed with another finger does.
+    @MainActor
+    func testHeld() {
+        for number in 1...2 { lifted("lost", "held", number) }
+        for number in 1...3 { lifted("stopped", "held", number) }
     }
 
     /// Drags as the app and iOS see them, frame by frame: along the whole slider and back, slowly, at iOS's usual speed and fast, some with the finger still moving as it lifts. Then a stroker's Bottom, which can't pass Top.
