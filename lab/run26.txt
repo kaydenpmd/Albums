@@ -1,2 +1,1 @@
-first26.sh
-second26.sh
+top26.sh

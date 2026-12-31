@@ -323,6 +323,29 @@ final class NuzzleTests: SidesCase {
         log("HELD the slider isn't clear of the buttons")
     }
 
+    /// The page at its top, where an SE's side has Vibration right over the buttons. A finger on the thumb has to move it there without a scroll. The bar has iOS's own 16 pt over its buttons first, and then less.
+    @MainActor
+    func testTopOfPage() {
+        for top in ["16", "8", "0"] {
+            let app = launch(["-demo", "-labBarTop", top])
+            for (tag, to) in each {
+                hold(to); toTop(app)
+                let slider = app.sliders["Vibration"].firstMatch, stop = app.buttons["Stop"].firstMatch
+                guard slider.waitForExistence(timeout: 10) else { log("TOP \(top) \(tag): no slider"); continue }
+                for part in [0.25, 0.5, 0.75] {
+                    stop.tap(); pause(1.2)
+                    let before = "\(slider.value ?? "?")"
+                    let from = slider.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: thumbAt() ?? 18, dy: slider.frame.height * part))
+                    from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 90, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.2); pause(1)
+                    log("TOP \(top) \(tag): the slider is at \(slider.frame.minY) to \(slider.frame.maxY), Stop starts at \(stop.frame.minY), and a drag at \(part) of its height took it from \(before) to \(slider.value ?? "?")")
+                }
+                capture(app, "top-\(top)-\(tag)")
+                scroll(app, by: 0.5, times: 4); capture(app, "foot-\(top)-\(tag)"); places(app, "foot-\(top)-\(tag)")
+            }
+            hold(.portrait); app.terminate()
+        }
+    }
+
     /// A finger that holds the slider while the phone turns: from upright to each side, from a side to upright, and from one side to the other. In the last two cases the finger rests on the thumb and moves only after the turn. The level may not change, and a new touch has to move the slider again.
     @MainActor
     func testHeldTurn() {
