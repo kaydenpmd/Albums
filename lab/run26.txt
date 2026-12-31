@@ -1,2 +1,1 @@
-looking-se.sh
-words2-se.sh
+stops26-se.sh
