@@ -56,6 +56,15 @@ class SidesCase: LabCase {
     override func scroll(_ app: XCUIApplication, by part: CGFloat, times: Int = 1) {
         let window = app.windows.firstMatch, frame = window.frame
         let bar = min(["Stop", "Start", "Restart", "Turn Off"].map { app.buttons[$0].firstMatch }.filter(\.exists).map(\.frame.minY).min() ?? .infinity, frame.width > frame.height ? keyboardTop(app) : .infinity)
+        // Down, with the keyboard up on a side: from the page's top, because the middle of the screen is the keyboard's.
+        if part < 0, frame.width > frame.height, keyboardTop(app) < frame.height {
+            for _ in 0..<times {
+                window.coordinate(withNormalizedOffset: CGVector(dx: grip(in: frame), dy: 0.08))
+                    .press(forDuration: 0.03, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: grip(in: frame), dy: min(0.08 - part, (keyboardTop(app) - 12) / frame.height))), withVelocity: .default, thenHoldForDuration: 0.1)
+                pause(0.5)
+            }
+            pause(1); return
+        }
         guard part > 0, frame.width > frame.height, bar < frame.height else { super.scroll(app, by: part, times: times); return }
         let across = grip(in: frame), from = (bar - 10) / frame.height
         for _ in 0..<times {

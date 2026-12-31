@@ -362,12 +362,16 @@ final class AmmyTests: SidesCase {
         }
         /// Drags the page slowly, from above the buttons and with a stop at the end, until the row is right above them or, for "high", at the page's top.
         func bring(_ place: String) {
+            var last: CGFloat?
             for _ in 0..<8 {
                 let window = app.windows.firstMatch, height = window.frame.height, bar = app.buttons["Stop"].firstMatch.frame.minY
                 guard row.exists else { log("ROOM the row isn't in the page"); return }
                 let frame = row.frame, top: CGFloat = window.frame.width > height ? 8 : height > 700 ? 70 : 30
                 let up = place == "high" ? frame.minY - top : frame.maxY - (bar - 6)
                 if abs(up) < 6 || (place == "low" && up < 0) { return }
+                // At the page's end nothing moves any more. More drags there are half a second on the Version row each, which opens its Copy menu, and the tap on Status then only closes that.
+                if let last, abs(last - frame.minY) < 2 { log("ROOM the page's end is reached, the row is at \(frame.integral)"); return }
+                last = frame.minY
                 // Upright, iOS 26 gives the page no touch from the bar's top down, and the bar starts well above its button.
                 let from = up > 0 ? bar - (window.frame.width > height ? 14 : 60) : top + 30, to = min(max(from - up, top + 6), bar - 8)
                 func at(_ y: CGFloat) -> XCUICoordinate { window.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: y / height)) }

@@ -1,1 +1,1 @@
-words-se.sh
+words-promax.sh
