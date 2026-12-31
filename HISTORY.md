@@ -355,3 +355,9 @@ Ammy's, Albums' and Nuzzle's icons are made of layers now, as Apple prefers. The
 `Albums/AppIcon.icon` is an Icon Composer document with one SVG for each tile, and the bookmark is cut out of the first one. The drawing is the same. The asset catalog is gone, because the icon was all it had. All four tiles are in one group. In Default and Dark, iOS gives each tile a light edge and a small shadow. On iOS 27.2 the plate was milky in Clear and Tinted. It's clear glass now, and the tiles have sharp edges.
 
 `public/albums-icon.png` on the site didn't change. The script draws the same picture within a quarter of a pixel at the bookmark's edge.
+
+## Dec 31, 2026: the site's pictures, and the search field at rest
+
+Since 3:04 AM, the nine pictures on apps.kaydenpmd.net are of 2026.12.31-dev (379e34c, run 52930137879).
+
+**What they showed.** On the iPads the covers start 52 pt higher than in the pictures before. On the five iPhones with iOS 27.2 they start at the same height, because the search field is where the title was. With the large title, iOS 27.2 hid the field until a pull, as in Music. With no title it shows the field from the start. So the release's note, "the covers start higher", is wrong for those iPhones. The owner had seen the library without its title in a picture of an iPhone SE with iOS 26, and hadn't been told about the search field.
