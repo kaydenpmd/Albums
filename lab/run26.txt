@@ -1,3 +1,1 @@
-stale-release.sh
-stale.sh
-held-26.sh
+stale-release-se.sh
