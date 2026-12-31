@@ -44,7 +44,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p out; cd lab
-          # Nuzzle's tests alone, for an older iOS than the other tests need.
+          # Nuzzle's tests alone and an empty app for them, for an older iOS than the other tests need.
+          rm Host/*.swift; printf 'import SwiftUI\n\n@main\nstruct HostApp: App { var body: some Scene { WindowGroup { Text("Host") } } }\n' > Host/HostApp.swift
           sed -i '' -e 's/iOS: "26.0"/iOS: "17.0"/' -e 's/^      - path: LabUITests$/      - {path: LabUITests, includes: [LabCase.swift, SidesTests.swift, NuzzleTests.swift]}/' project.yml
           xcodegen generate
           xcodebuild build-for-testing -project AlbumsLab.xcodeproj -scheme Host -destination "generic/platform=iOS Simulator" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO > ../out/build.log 2>&1 || { grep -E -A8 "error:" ../out/build.log | head -80; exit 1; }
