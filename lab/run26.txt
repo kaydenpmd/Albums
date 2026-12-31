@@ -1,4 +1,2 @@
-typing-26.sh
-held.sh
-upright-nuzzle.sh
-upright-ammy.sh
+first26.sh
+second26.sh
