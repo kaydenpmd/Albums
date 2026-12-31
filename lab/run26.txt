@@ -1,2 +1,2 @@
-nuzzle-more-se.sh
-nuzzle-more-promax.sh
+room-se.sh
+room-promax.sh

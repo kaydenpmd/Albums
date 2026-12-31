@@ -346,6 +346,41 @@ final class AmmyTests: SidesCase {
         app.terminate()
     }
 
+    /// The popup at a large text size, with the row right above the buttons and then at the page's top, on each side, and turned while it's open. All of it has to be in the window.
+    @MainActor
+    func testPopupRoom() {
+        let app = sending()
+        let text = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Connected to'")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Status'")).firstMatch
+        func say(_ name: String) {
+            let bubble = app.popovers.firstMatch, window = app.windows.firstMatch.frame
+            let whole = text.exists && bubble.exists && window.contains(bubble.frame) && window.contains(text.frame)
+            log("ROOM \(name): \(text.exists ? (whole ? "whole" : "CUT OFF") : "NONE"), the bubble is at \(bubble.exists ? "\(bubble.frame.integral)" : "nowhere"), its text at \(text.exists ? "\(text.frame.integral)" : "nowhere"), the row at \(row.exists ? "\(row.frame.integral)" : "nowhere"), the window is \(window.size)")
+            capture(app, "room-\(name)")
+        }
+        /// Scrolls until the row ends above the buttons and starts no lower than `top`.
+        func bring(to top: CGFloat) {
+            for _ in 0..<12 {
+                let bar = app.buttons["Stop"].firstMatch.frame.minY
+                if row.exists, row.frame.maxY < bar - 2, row.frame.minY <= top { return }
+                scroll(app, by: 0.09)
+            }
+        }
+        func open() { row.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5)).tap(); pause(1.5) }
+        for (tag, to) in each {
+            for (place, top) in [("low", CGFloat.infinity), ("high", 30)] {
+                hold(to); toTop(app); bring(to: top)
+                open(); say("\(place)-\(tag)")
+                if text.exists { dismissQuestion(app) }
+                if text.exists { log("ROOM \(place)-\(tag): STILL OPEN") }
+            }
+        }
+        hold(.portrait); toTop(app); bring(to: .infinity)
+        open(); say("turn-0-upright")
+        for (tag, to) in [("1-left", UIDeviceOrientation.landscapeLeft), ("2-right", .landscapeRight), ("3-upright", .portrait)] { hold(to); say("turn-\(tag)") }
+        app.terminate()
+    }
+
     /// The popup behind Status, each way the phone is held, and what a turn does to one that's open.
     @MainActor
     func testPopup() {

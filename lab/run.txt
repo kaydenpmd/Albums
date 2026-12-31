@@ -1,2 +1,2 @@
-next-promax.sh
-next-se.sh
+room-se.sh
+room-promax.sh
