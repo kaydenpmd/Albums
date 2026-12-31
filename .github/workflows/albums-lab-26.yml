@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       # GitHub runs five Mac jobs of the account at once, and the labs with Xcode 27 need some of them.
-      max-parallel: 1
+      max-parallel: 2
       matrix:
         script: ${{ fromJSON(needs.plan.outputs.scripts) }}
     steps:

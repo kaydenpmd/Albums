@@ -172,16 +172,18 @@ final class NuzzleTests: SidesCase {
         switch lift {
         case "flick": first.press(forDuration: 0.05, thenDragTo: at(goal), withVelocity: .fast, thenHoldForDuration: 0)
         case "slide": first.press(forDuration: 0.05, thenDragTo: at(goal), withVelocity: .default, thenHoldForDuration: 0.1)
+        case "crawl": first.press(forDuration: 0.05, thenDragTo: at(goal), withVelocity: XCUIGestureVelocity(14), thenHoldForDuration: 0.3)
         default: first.press(forDuration: 0.05, thenDragTo: at(goal), withVelocity: .default, thenHoldForDuration: 12)
         }
         log("LIFT \(name): UP, Vibration is at \(value())"); pause(1.6)
-        let old = lift == "held" ? goal : thumbAt() ?? goal
+        let stays = lift == "held" || lift == "crawl"
+        let old = stays ? goal : thumbAt() ?? goal
         switch way {
         case "stop": app.buttons["Stop"].firstMatch.tap()
         case "off", "gone": app.buttons["Turn Off"].firstMatch.tap()
         default: break
         }
-        if way == "gone" { pause(5) } else if way == "lost", lift != "held" { pause(8) }
+        if way == "gone" { pause(5) } else if way == "lost", !stays { pause(8) }
         _ = slider.waitForExistence(timeout: 10); pause(1.6)
         log("LIFT \(name): AFTER, Vibration is at \(value()), its thumb at \(Int(thumbAt() ?? -1)), before at \(Int(old))")
         if number == 1 { capture(app, "lift-\(way)-\(lift)") }
@@ -203,11 +205,12 @@ final class NuzzleTests: SidesCase {
         }
     }
 
-    /// A finger that stays down while the toy goes and comes back, and while its levels go to 0, as Stop pressed with another finger does.
+    /// A finger that stays down, still or moving on, while the toy goes and comes back, and while its levels go to 0, as Stop pressed with another finger does.
     @MainActor
     func testHeld() {
-        for number in 1...2 { lifted("lost", "held", number) }
-        for number in 1...3 { lifted("stopped", "held", number) }
+        lifted("lost", "held", 1); lifted("stopped", "held", 1)
+        for number in 1...2 { lifted("lost", "crawl", number) }
+        for number in 1...3 { lifted("stopped", "crawl", number) }
     }
 
     /// Drags as the app and iOS see them, frame by frame: along the whole slider and back, slowly, at iOS's usual speed and fast, some with the finger still moving as it lifts. Then a stroker's Bottom, which can't pass Top.
