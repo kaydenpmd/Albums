@@ -143,6 +143,95 @@ final class NuzzleTests: SidesCase {
         app.terminate()
     }
 
+    /// Where the thumb of the first slider is, from the left end of the slider, by the last line about it in the lab build's own log. The simulator keeps an app's files on the Mac's disk, and a test there can read them.
+    private func thumbAt() -> CGFloat? {
+        let apps = URL.documentsDirectory.deletingLastPathComponent().deletingLastPathComponent()
+        for app in (try? FileManager.default.contentsOfDirectory(at: apps, includingPropertiesForKeys: nil)) ?? [] {
+            guard let text = try? String(contentsOf: app.appending(path: "Documents/nuzzle.log"), encoding: .utf8) else { continue }
+            guard let line = text.split(separator: "\n").last(where: { $0.contains("[lab] slider ") || $0.contains("[lab] no slider") }) else { return nil }
+            return line.components(separatedBy: " thumb ").dropFirst().first.flatMap { Double($0.prefix { $0.isNumber || $0 == "-" }) }.map { CGFloat($0) }
+        }
+        log("LIFT the app's log can't be read")
+        return nil
+    }
+
+    /// One finger that lifts, then Stop, Turn Off or a toy that goes away and comes back, and then a finger at the thumb's old place and one on the thumb itself.
+    @MainActor
+    private func lifted(_ way: String, _ lift: String, _ number: Int) {
+        let name = "\(way)-\(lift)-\(number)"
+        let app = launch(["-demo"] + (way == "gone" ? ["-labLose", "off"] : way == "lost" ? ["-labLose", "6"] : []))
+        let slider = app.sliders["Vibration"].firstMatch
+        guard slider.waitForExistence(timeout: 10) else { log("LIFT \(name): NO SLIDER"); return }
+        let wide = slider.frame.width, half = slider.frame.height / 2
+        func at(_ x: CGFloat) -> XCUICoordinate { slider.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: half)) }
+        func value() -> String { slider.exists ? "\(slider.value ?? "?")" : "gone" }
+        let goal = 18 + 0.6 * (wide - 36)
+        log("LIFT \(name): START, wide \(Int(wide))")
+        let first = at(thumbAt() ?? 18)
+        switch lift {
+        case "flick": first.press(forDuration: 0.05, thenDragTo: at(goal), withVelocity: .fast, thenHoldForDuration: 0)
+        case "slide": first.press(forDuration: 0.05, thenDragTo: at(goal), withVelocity: .default, thenHoldForDuration: 0.1)
+        default: first.press(forDuration: 0.05, thenDragTo: at(goal), withVelocity: .default, thenHoldForDuration: 12)
+        }
+        log("LIFT \(name): UP, Vibration is at \(value())"); pause(1.6)
+        let old = lift == "held" ? goal : thumbAt() ?? goal
+        switch way {
+        case "stop": app.buttons["Stop"].firstMatch.tap()
+        case "off", "gone": app.buttons["Turn Off"].firstMatch.tap()
+        default: break
+        }
+        if way == "gone" { pause(5) } else if way == "lost", lift != "held" { pause(8) }
+        _ = slider.waitForExistence(timeout: 10); pause(1.6)
+        log("LIFT \(name): AFTER, Vibration is at \(value()), its thumb at \(Int(thumbAt() ?? -1)), before at \(Int(old))")
+        if number == 1 { capture(app, "lift-\(way)-\(lift)") }
+        at(old).press(forDuration: 0.3, thenDragTo: at(old + 16), withVelocity: .slow, thenHoldForDuration: 0.4)
+        log("LIFT \(name): OLD PLACE dragged, Vibration is at \(value())"); pause(1.6)
+        if number == 1 { shot("lift-\(way)-\(lift)-touched") }
+        let thumb = thumbAt() ?? 18
+        at(thumb).press(forDuration: 0.2, thenDragTo: at(thumb + 60), withVelocity: XCUIGestureVelocity(90), thenHoldForDuration: 0.3)
+        log("LIFT \(name): THUMB dragged from \(Int(thumb)), Vibration is at \(value())"); pause(1.6)
+        log("LIFT \(name): END, its thumb at \(Int(thumbAt() ?? -1))")
+        app.terminate()
+    }
+
+    /// What Stop, Turn Off and a lost toy do to the thumb after a finger has lifted, and what the next finger sends.
+    @MainActor
+    func testLift() {
+        for (way, lift, times) in [("stop", "flick", 4), ("stop", "slide", 4), ("off", "flick", 3), ("off", "slide", 2), ("gone", "flick", 2), ("lost", "flick", 2), ("lost", "held", 2)] {
+            for number in 1...times { lifted(way, lift, number) }
+        }
+    }
+
+    /// Drags as the app and iOS see them, frame by frame: along the whole slider and back, slowly, at iOS's usual speed and fast, some with the finger still moving as it lifts. Then a stroker's Bottom, which can't pass Top.
+    @MainActor
+    func testDrags() {
+        var app = launch(["-demo", "-labFrames", "YES"])
+        func drag(_ label: String, _ name: String, from: CGFloat, to part: CGFloat, _ speed: XCUIGestureVelocity, rest: TimeInterval) {
+            let slider = app.sliders[label].firstMatch
+            guard slider.waitForExistence(timeout: 10) else { log("DRAG \(name): NO SLIDER"); return }
+            let wide = slider.frame.width, half = slider.frame.height / 2
+            func at(_ x: CGFloat) -> XCUICoordinate { slider.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: half)) }
+            log("DRAG \(name): START, \(label) from \(Int(from)) to \(Int(18 + part * (wide - 36))), wide \(Int(wide))")
+            at(from).press(forDuration: 0.2, thenDragTo: at(18 + part * (wide - 36)), withVelocity: speed, thenHoldForDuration: rest)
+            log("DRAG \(name): UP, \(label) is at \(slider.value ?? "?")"); pause(1.6)
+            log("DRAG \(name): END")
+        }
+        for (name, part, speed, rest) in [("slow", 1, XCUIGestureVelocity(90), 0.5), ("slow-back", 0.4, XCUIGestureVelocity(90), 0), ("usual", 0.8, .default, 0.3), ("usual-back", 0.3, .default, 0), ("fast", 0.9, .fast, 0), ("fast-back", 0.1, .fast, 0)] as [(String, CGFloat, XCUIGestureVelocity, TimeInterval)] {
+            drag("Vibration", name, from: thumbAt() ?? 18, to: part, speed, rest: rest)
+        }
+        capture(app, "dragged")
+        app.terminate()
+        app = launch(["-demo", "-demo-toy", "keon", "-labFrames", "YES"])
+        for (label, name, part) in [("Top", "top", 0.5), ("Bottom", "bottom-past-top", 0.9)] as [(String, String, CGFloat)] {
+            let slider = app.sliders[label].firstMatch
+            guard slider.waitForExistence(timeout: 10) else { log("DRAG \(name): NO SLIDER"); continue }
+            let percent = Double("\(slider.value ?? "0")".prefix { $0.isNumber }) ?? 0
+            drag(label, name, from: 18 + percent / 100 * (slider.frame.width - 36), to: part, .default, rest: 0.3)
+        }
+        capture(app, "dragged-stroker")
+        app.terminate()
+    }
+
     /// What a person may do upright between a level and Stop, in the release.
     @MainActor
     func testStaleUpright() {
@@ -182,9 +271,6 @@ final class NuzzleTests: SidesCase {
         for touch in ["tap", "hold", "drag"] {
             for name in ["ten", "five", "back", "left"] { go("none", name, touch) }
             go("none", "speed", touch, ["-demo-toy", "keon"])
-        }
-        for touch in ["tap", "drag"] {
-            for fix in ["id", "redraw", "fresh", "animate"] { for name in ["ten", "left"] { go(fix, name, touch) } }
         }
     }
 

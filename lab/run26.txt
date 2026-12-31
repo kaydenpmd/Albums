@@ -1,1 +1,1 @@
-stale-release-se.sh
+lift.sh

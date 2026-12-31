@@ -1,3 +1,4 @@
-stale-release.sh
-stale.sh
 sides-ammy.sh
+sides-nuzzle.sh
+upright.sh
+duo.sh
