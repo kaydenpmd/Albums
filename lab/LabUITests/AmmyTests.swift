@@ -39,6 +39,16 @@ final class AmmyTests: SidesCase {
     /// Drags the page until the field is clear of the buttons over the foot of the screen, which would take the tap.
     @MainActor
     private func reachField(_ field: XCUIElement, in app: XCUIApplication, _ name: String) -> Bool {
+        let window = app.windows.firstMatch, size = window.frame.size
+        // On a side with the keyboard up, a flick of 50 pt moves the page by up to 300, past the field and back again. So the drags there end with a stop, and move the page by as much as the field needs.
+        for _ in 0..<9 where size.width > size.height && keyboardTop(app) < size.height && field.exists {
+            let limit = keyboardTop(app), move = field.frame.midY - (20 + limit) / 2
+            if field.frame.minY > 20, field.frame.maxY < limit - 6 { break }
+            func at(_ y: CGFloat) -> XCUICoordinate { window.coordinate(withNormalizedOffset: CGVector(dx: grip(in: window.frame), dy: y / size.height)) }
+            let from = move > 0 ? limit - 14 : 35, to = min(max(from - move, 24), limit - 10)
+            at(from).press(forDuration: 0.05, thenDragTo: at(to), withVelocity: .slow, thenHoldForDuration: 0.3); pause(0.8)
+            log("\(name): dragged from \(Int(from)) to \(Int(to)), it's at \(field.exists ? "\(Int(field.frame.minY))" : "nowhere")")
+        }
         for _ in 0..<9 {
             let bar = min(["Stop", "Start", "Restart"].map { app.buttons[$0].firstMatch }.filter(\.exists).map(\.frame.minY).min() ?? .infinity, keyboardTop(app))
             if field.exists, field.frame.maxY < bar - 6, field.frame.minY > 20 { break }
@@ -368,7 +378,8 @@ final class AmmyTests: SidesCase {
                 guard row.exists else { log("ROOM the row isn't in the page"); return }
                 let frame = row.frame, top: CGFloat = window.frame.width > height ? 8 : height > 700 ? 70 : 30
                 let up = place == "high" ? frame.minY - top : frame.maxY - (bar - 6)
-                if abs(up) < 6 || (place == "low" && up < 0) { return }
+                // iOS takes a drag of about 10 pt or less for a finger at rest. It moves nothing, and on the Version row it opens the Copy menu, so that the tap on Status only closes that.
+                if abs(up) < 14 || (place == "low" && up < 0) { return }
                 // At the page's end nothing moves any more. More drags there are half a second on the Version row each, which opens its Copy menu, and the tap on Status then only closes that.
                 if let last, abs(last - frame.minY) < 2 { log("ROOM the page's end is reached, the row is at \(frame.integral)"); return }
                 last = frame.minY
@@ -387,6 +398,8 @@ final class AmmyTests: SidesCase {
             if text.exists { log("ROOM the drag had opened it"); return true }
             let frame = row.frame, end = min(frame.maxY, app.buttons["Stop"].firstMatch.frame.minY - 4), start = max(frame.minY, 4)
             guard end - start > 24 else { log("ROOM the row is behind the buttons, at \(frame.integral)"); return false }
+            let copy = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Copy'")).firstMatch
+            log("ROOM the Copy menu is \(copy.exists ? "OPEN" : "closed") before the tap, the row at \(frame.integral)")
             row.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: ((start + end) / 2 - frame.minY) / frame.height)).tap(); pause(1.5)
             return true
         }
