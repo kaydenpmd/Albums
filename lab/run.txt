@@ -1,1 +1,1 @@
-words-se.sh
+stops-se.sh

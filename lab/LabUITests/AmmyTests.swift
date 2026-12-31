@@ -436,6 +436,43 @@ final class AmmyTests: SidesCase {
         app.terminate()
     }
 
+    /// Stop and Start again and again, and how many of the taps never come to Ammy. One on Stop didn't, upright on an iPhone SE with iOS 27.2, after a turn and a pull on the page, while Ammy was reconnecting (run 52991514171).
+    /// LAB_STOPS says what comes before each tap on Stop. "turn" is a turn to a side and back and a pull, "pull" is the pull alone, "none" is neither. "reconnecting" is a turn and a pull while the receiver is away, which the script stops and starts when the log says so.
+    @MainActor
+    func testStops() {
+        let before = environment["LAB_STOPS"] ?? "none", app = sending()
+        let stop = app.buttons["Stop"].firstMatch, start = app.buttons["Start"].firstMatch
+        let reconnecting = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Status, Reconnecting' OR (label == 'Status' AND value == 'Reconnecting')")).firstMatch
+        var taps = 0, lost = 0
+        /// Taps a button until the other one is there, three times at most.
+        func press(_ button: XCUIElement, _ name: String, until other: XCUIElement, _ round: Int) {
+            guard button.waitForExistence(timeout: 15) else { log("TAP \(round) \(name): the button isn't there"); return }
+            for attempt in 1...3 {
+                let at = Date(), frame = button.frame
+                button.tap(); taps += 1
+                if other.waitForExistence(timeout: 5) { log("TAP \(round) \(name): came in try \(attempt), seen after \(String(format: "%.1f", Date().timeIntervalSince(at))) s"); break }
+                lost += 1
+                log("TAP \(round) \(name): LOST in try \(attempt), the button is at \(frame)")
+                capture(app, "lost-\(before)-\(round)-\(name.lowercased())-\(attempt)")
+            }
+            pause(1.5)
+        }
+        for round in 1...(before == "reconnecting" ? 8 : 12) {
+            if before == "reconnecting" {
+                log("WORDS stop the receiver")
+                if !reconnecting.waitForExistence(timeout: 100) { log("TAP \(round): Reconnecting never came") }
+            }
+            if before == "turn" || before == "reconnecting" { hold(round % 2 == 0 ? .landscapeLeft : .landscapeRight); hold(.portrait) }
+            if before != "none" { toTop(app) }
+            press(stop, "Stop", until: start, round)
+            if before == "reconnecting" { log("WORDS start the receiver"); pause(8) }
+            press(start, "Start", until: stop, round)
+            pause(2)
+        }
+        log("TAPS \(before): \(lost) of \(taps) lost")
+        app.terminate()
+    }
+
     /// The popup behind Status, each way the phone is held, and what a turn does to one that's open.
     @MainActor
     func testPopup() {
