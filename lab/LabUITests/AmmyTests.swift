@@ -40,7 +40,7 @@ final class AmmyTests: SidesCase {
     @MainActor
     private func reachField(_ field: XCUIElement, in app: XCUIApplication, _ name: String) -> Bool {
         for _ in 0..<9 {
-            let bar = ["Stop", "Start", "Restart"].map { app.buttons[$0].firstMatch }.filter(\.exists).map(\.frame.minY).min() ?? .infinity
+            let bar = min(["Stop", "Start", "Restart"].map { app.buttons[$0].firstMatch }.filter(\.exists).map(\.frame.minY).min() ?? .infinity, keyboardTop(app))
             if field.exists, field.frame.maxY < bar - 6, field.frame.minY > 20 { break }
             scroll(app, by: field.exists && field.frame.minY <= 20 ? -0.12 : 0.12)
         }
@@ -128,10 +128,12 @@ final class AmmyTests: SidesCase {
             guard reachField(url, in: app, "the Address field") else { continue }
             edit(url, in: app); capture(app, "url-\(tag)"); places(app, "url-\(tag)")
             tapKey(app, "\(tag)-untyped")
-            toTop(app); if reachField(url, in: app, "the Address field after Key") { url.tap(); pause(1.5) }
+            toTop(app); guard reachField(url, in: app, "the Address field after Key") else { continue }
+            url.tap(); pause(1.5)
             url.typeText("x"); pause(1); capture(app, "url-typed-\(tag)"); places(app, "url-typed-\(tag)")
             tapKey(app, tag)
-            toTop(app); if reachField(url, in: app, "the Address field again") { url.tap(); pause(1.5) }
+            toTop(app); guard reachField(url, in: app, "the Address field again") else { continue }
+            url.tap(); pause(1.5)
             url.typeText("\n"); pause(1.5); capture(app, "key-\(tag)"); places(app, "key-\(tag)")
             let key = app.secureTextFields["Key"].firstMatch
             if key.exists { key.typeText("\n"); pause(1.5) }

@@ -1,2 +1,2 @@
-last-se.sh
-last-promax.sh
+ammy-last-se.sh
+ammy-last-promax.sh

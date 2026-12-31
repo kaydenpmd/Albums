@@ -44,12 +44,19 @@ class SidesCase: LabCase {
     @MainActor
     func toTop(_ app: XCUIApplication) { scroll(app, by: -0.5, times: 3) }
 
-    /// On a side a drag up starts over the buttons. At the largest text size they span the page, and iOS 26 gives the page no touch from the bar's top down.
+    /// Where the keyboard starts, with the bar of suggestions over it.
+    @MainActor
+    func keyboardTop(_ app: XCUIApplication) -> CGFloat {
+        guard app.keyboards.firstMatch.exists else { return .infinity }
+        return [app.keyboards.firstMatch, app.buttons["Passwords"].firstMatch].filter(\.exists).map(\.frame.minY).min() ?? .infinity
+    }
+
+    /// On a side a drag up starts over the buttons, or over the keyboard. At the largest text size the buttons span the page, and iOS 26 gives the page no touch from the bar's top down.
     @MainActor
     override func scroll(_ app: XCUIApplication, by part: CGFloat, times: Int = 1) {
         let window = app.windows.firstMatch, frame = window.frame
-        let bar = ["Stop", "Start", "Restart", "Turn Off"].map { app.buttons[$0].firstMatch }.filter(\.exists).map(\.frame.minY).min() ?? .infinity
-        guard part > 0, frame.width > frame.height, bar < frame.height, !app.keyboards.firstMatch.exists else { super.scroll(app, by: part, times: times); return }
+        let bar = min(["Stop", "Start", "Restart", "Turn Off"].map { app.buttons[$0].firstMatch }.filter(\.exists).map(\.frame.minY).min() ?? .infinity, frame.width > frame.height ? keyboardTop(app) : .infinity)
+        guard part > 0, frame.width > frame.height, bar < frame.height else { super.scroll(app, by: part, times: times); return }
         let across = grip(in: frame), from = (bar - 10) / frame.height
         for _ in 0..<times {
             window.coordinate(withNormalizedOffset: CGVector(dx: across, dy: from))
@@ -81,7 +88,8 @@ class SidesCase: LabCase {
     @MainActor
     func menu(of element: XCUIElement, in app: XCUIApplication, _ name: String) {
         guard element.exists else { log("nothing to hold for \(name)"); return }
-        element.press(forDuration: 1.1); pause(1.5)
+        // By its place, because iOS 26 says that a row's text can't be touched.
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.1); pause(1.5)
         capture(app, name)
         tapAt(app, 0.5, 0.06)
     }
