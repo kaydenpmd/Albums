@@ -1,1 +1,1 @@
-activate-se.sh
+bold-se.sh

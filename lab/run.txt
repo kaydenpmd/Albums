@@ -1,1 +1,1 @@
-odd2-promax.sh
+bold-se.sh
