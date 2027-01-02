@@ -1,2 +1,1 @@
-lock-se.sh
-lock-big.sh
+card-ammy.sh

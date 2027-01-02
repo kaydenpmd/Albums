@@ -669,6 +669,15 @@ final class AmmyTests: SidesCase {
         pause(2); return app
     }
 
+    /// The Now Playing card at the text size that the script set, to put beside the Lock Screen's.
+    @MainActor
+    func testCard() {
+        let app = sending()
+        capture(app, "card"); places(app, "card")
+        for row in app.cells.allElementsBoundByIndex.prefix(1) { log("CARD \(row.frame) '\(row.label)'") }
+        app.terminate()
+    }
+
     /// The largest text size: the main screen, its end, both buttons, and a field being edited.
     @MainActor
     func testLarge() {
