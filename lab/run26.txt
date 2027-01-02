@@ -1,1 +1,2 @@
-plain-words-se.sh
+list-se.sh
+list-rest.sh

@@ -611,6 +611,64 @@ final class AmmyTests: SidesCase {
         app.terminate()
     }
 
+    /// LAB_LISTS are numbers of endpoints, as "1,2,3,4,6". "3r" has one that reconnects, "2l" one with a long name. For each: how the list under Status starts, what a tap does on the row's left end, its middle and its arrow, and the page upright and on both sides.
+    @MainActor
+    func testList() {
+        let others = ["Issun on MacBook Pro", "Issun on Steam Deck", "Issun on Work Laptop", "Issun on Living Room PC", "Issun on Surface Pro"]
+        for list in (environment["LAB_LISTS"] ?? "1,2,3,4").split(separator: ",").map(String.init) {
+            let count = Int(list.filter(\.isNumber)) ?? 1
+            var more = others.prefix(count - 1).map { $0 + "=Connected" }
+            if list.hasSuffix("r") { more[more.count - 1] = others[count - 2] + "=Reconnecting" }
+            if list.hasSuffix("l") { more[0] = "Issun on The Computer in the Living Room Upstairs=Connected" }
+            var app = listed(more, forget: true)
+            let row = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Status'")).firstMatch
+            func rows() -> [String] {
+                elements(app).filter { $0.elementType == .cell && !$0.frame.isEmpty }.map { cell in
+                    var words: [String] = []
+                    func walk(_ element: any XCUIElementSnapshot) { if !element.label.isEmpty { words.append(element.label + (element.value.map { " [\($0)]" } ?? "")) }; element.children.forEach(walk) }
+                    walk(cell); return "\(Int(cell.frame.minY))-\(Int(cell.frame.maxY)) \(words.joined(separator: " / "))"
+                }
+            }
+            func say(_ name: String) {
+                let names = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Issun on'")).count
+                log("LIST \(list) \(name): \(row.exists ? "'\(row.label)' value '\(String(describing: row.value ?? ""))' type \(row.elementType.rawValue) at \(row.frame.integral)" : "NO ROW"), \(names) names")
+                capture(app, "list-\(list)-\(name)")
+            }
+            for (tag, to) in each {
+                hold(to); toTop(app)
+                guard reach(row, in: app, "the Status row") else { say("lost-\(tag)"); continue }
+                say("start-\(tag)"); rows().forEach { log("LIST \(list) \(tag) row \($0)") }
+                if tag == "upright" {
+                    // A tap on each part of the row opens or closes the list.
+                    for (part, x) in [("left", 0.08), ("middle", 0.5), ("arrow", 0.96)] {
+                        let cell = app.cells.containing(NSPredicate(format: "label BEGINSWITH 'Status'")).firstMatch
+                        (cell.exists ? cell : row).coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap(); pause(1.2)
+                        say("tapped-\(part)")
+                    }
+                }
+            }
+            hold(.portrait)
+            // The choice stays after a restart. The three taps have left the list the other way round.
+            app.terminate(); app = listed(more, forget: false); toTop(app); say("restarted"); app.terminate()
+        }
+    }
+
+    /// Ammy with more endpoints than the one it has, which only the lab's build takes.
+    @MainActor
+    private func listed(_ more: [String], forget: Bool) -> XCUIApplication {
+        let app = launch(["-relay_endpoint", endpoint, "-labEndpoints", more.joined(separator: "|"), "-labForget", forget ? "YES" : "NO"] + song)
+        let connected = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Connected' OR (label == 'Status' AND value CONTAINS 'Connected')")).firstMatch
+        for attempt in 1...4 {
+            let deadline = Date().addingTimeInterval(45)
+            while !connected.exists && Date() < deadline { answerSystemQuestion(["Allow", "OK"], wait: 0.5) }
+            if connected.exists { break }
+            log("not connected in try \(attempt)")
+            app.terminate(); pause(2); app.launch()
+        }
+        _ = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Cardi B'")).firstMatch.waitForExistence(timeout: 20)
+        pause(2); return app
+    }
+
     /// The largest text size: the main screen, its end, both buttons, and a field being edited.
     @MainActor
     func testLarge() {
