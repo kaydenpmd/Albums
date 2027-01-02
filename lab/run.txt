@@ -1,1 +1,1 @@
-bold-se.sh
+plain-words-se.sh
