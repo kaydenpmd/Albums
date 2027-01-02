@@ -37,6 +37,25 @@ targets:
       testTargets:
         - LabUITests
 
+  # Plays silence, so that iOS shows its Now Playing card on the Lock Screen (Jan 1, 2027).
+  Player:
+    type: application
+    platform: iOS
+    sources:
+      - path: Player
+    info:
+      path: Player/Info.plist
+      properties:
+        CFBundleDisplayName: Player
+        UILaunchScreen: {}
+        UIBackgroundModes: [audio]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.local.labplayer
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+
   LabUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -44,6 +63,7 @@ targets:
       - path: LabUITests
     dependencies:
       - target: Host
+      - target: Player
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.local.albumslabhost.uitests
